@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 280" width="540" height="280">
+  <defs>
+    <linearGradient id="air" x2="0" y2="1"><stop stop-color="#83bde4"/><stop offset=".6" stop-color="#d8ebeb"/></linearGradient>
+    <linearGradient id="water" x2=".1" y2="1"><stop stop-color="#9ad9d5"/><stop offset="1" stop-color="#428faa"/></linearGradient>
+  </defs>
+  <path fill="url(#air)" d="M0 0h540v280H0z"/>
+  <path fill="#fff" d="M71 50l105-4q22-22 52-10l18 6 89 10zm313 26 66-6 21-11 69 2v11z"/>
+  <path fill="#809fb6" d="M0 168L97 70l32 15 35-18 29 11 63-43 53 35 16-2 33 27 28-14 154 65v34H0Z"/>
+  <path fill="#f2f6f6" d="M183 101l73-66 53 35 16-2 33 27-46-15 12 22-35-26-7 10-27-33-24 42 3-21Z"/>
+  <path fill="#467696" d="M0 78l82 17 36 23 81 5 48 39 132-62 37 12 124-52v108H0Z"/>
+  <path fill="#296264" d="M0 76l155 78 62 14H0zm540-3-145 46-67 46h212Z"/>
+  <path fill="url(#water)" d="M0 162h540v118H0z"/>
+  <path fill="#397e84" d="M0 162h218L83 182 0 226zm540 0H335l115 21 90 13Z"/>
+  <path fill="#c7eeea" d="M90 197h195l-93 4zm160 20h234l-166 3zm60-44H180l100 4zM95 237h154l-18 3z"/>
+  <path fill="#d2733f" d="M253 200h51l-11 7h-31z"/>
+  <path fill="#f4ecd9" d="M280 197h-19l19-28zm3 0v-19l12 19z"/>
+  <path fill="#224956" d="M0 206l99 14 64 40 62 20H0zm540-9-43 28-138 55h181Z"/>
+</svg>

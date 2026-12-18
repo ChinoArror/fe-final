@@ -1,0 +1,28 @@
+@font-face {
+  font-family: 'Post No Bills';
+  src: url('/fonts/PostNoBillsColombo-ExtraBold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+
+:root {
+  --ink: #152236;
+  --text: #243247;
+  --secondary: #526178;
+  --accent: #1768b3;
+  --accent-text: #104f8a;
+  --surface: #f2f6fc;
+  --soft: #eaf0f9;
+  --selected: #e3edfd;
+  --line: #d6e0ed;
+  --control: #75869e;
+  --danger: #b42318;
+  --success: #13704c;
+  --radius: 12px;
+  --header: clamp(88px, 13.5vw - 44px, 150px);
+  --bottom: calc(56px + env(safe-area-inset-bottom));
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --short: 150ms;
+  --enter: 180ms;
+}
