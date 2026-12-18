@@ -65,6 +65,7 @@ export const useForum = defineStore('forum', () => {
     if (row) Object.assign(row, {
       is_liked: post.is_liked, is_favorited: post.is_favorited, like_count: post.like_count,
       favorite_count: post.favorite_count, view_count: post.view_count, status: post.status,
+      comment_count: post.comment_count,
     })
   }
 

@@ -55,6 +55,9 @@ router.beforeEach(async (to, from) => {
   await session.restore()
   if (session.restoreError) return
   if (to.name === 'not-found') return
+  if (to.query.inbox !== undefined && !['like', 'reply', 'system'].includes(String(to.query.inbox))) {
+    return { path: to.path, query: { ...to.query, inbox: undefined }, hash: to.hash, replace: true }
+  }
   if (to.params.id && !Number.isSafeInteger(Number(to.params.id))) {
     return { name: 'not-found', params: { pathMatch: to.path.slice(1).split('/') } }
   }

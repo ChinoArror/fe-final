@@ -4,6 +4,8 @@ import { del, get, set, update } from 'idb-keyval'
 import { RequestFailure, type RequestOptions } from '../api/client'
 import type { User, Picture, PostInput } from '../api/forum'
 import { samples } from './catalog'
+import { personalRows, simulateComments, type LocalComment } from './comments'
+import { communityRequest, notify, type Community } from './community'
 
 type LocalUser = User & { hash?: string, salt?: string }
 type Entry = PostInput & {
@@ -11,7 +13,7 @@ type Entry = PostInput & {
   views: number, comments: number, likes: number, likedBy: number[], savedBy: number[],
   savedAt?: Record<number, number>
 }
-type Database = { boards: typeof samples.boards, users: LocalUser[], posts: Entry[] }
+type Database = Community & { boards: typeof samples.boards, users: LocalUser[], posts: Entry[], discussion?: LocalComment[] }
 const key = 'tenzor-preview-v2'
 const people = ['小林', '小夏', '青禾', '南风']
 
@@ -113,14 +115,38 @@ export async function simulate(path: string, options: RequestOptions) {
         images: full ? p.images : p.images.slice(0, 3), image_count: p.images.length,
         is_anonymous: p.is_anonymous, is_pinned: p.is_pinned, status: p.status, created_at: p.created_at,
         author: p.is_anonymous && path !== '/users/me/posts' ? { id: 0, nickname: '匿名用户 #' + (1845 + p.id) } :
-          { id: author.id, nickname: author.nickname },
-        is_author: mine, permissions: { can_edit: mine && active, can_delete: (mine && active) || admin },
+          { id: author.id, nickname: author.nickname, avatar_url: author.avatar_url },
+        favorited_at: uid && p.savedAt?.[uid] ? new Date(p.savedAt[uid]).toISOString() : undefined,
+        is_author: mine, permissions: { can_edit: mine && active, can_delete: (mine && active) || admin, can_report: !!me && !mine },
         view_count: p.views, like_count: p.likes + p.likedBy.length, comment_count: p.comments,
         is_liked: !!uid && p.likedBy.includes(uid), favorite_count: p.savedBy.length,
         is_favorited: !!uid && p.savedBy.includes(uid),
       }
     }
     function respond() {
+      if (path === '/reports' || path.startsWith('/notifications')) {
+        if (!me) return fail(40102, '请先登录。')
+        return communityRequest(db, me, path, options, fail)
+      }
+      if (path === '/users/me' && method === 'PATCH') {
+        if (!me) return fail(40102, '请先登录。')
+        const { nickname, bio, avatar_url } = options.data as Partial<User>
+        if (nickname === undefined && bio === undefined && avatar_url === undefined) fail(40001, '请填写要修改的资料。')
+        if (Array.from(bio ?? '').length > 50) fail(40001, '签名最多 50 字。')
+        if (nickname !== undefined) {
+          const size = Array.from(nickname.trim()).length
+          if (size < 2 || size > 20) fail(40001, '昵称需要 2–20 个字。')
+          if (db.users.some(u => u.id !== me.id && u.nickname === nickname)) fail(40904, '该昵称已被使用。')
+          me.nickname = nickname
+        }
+        if (bio !== undefined) me.bio = bio
+        if (avatar_url !== undefined) me.avatar_url = avatar_url
+        return me
+      }
+      if (path === '/users/me/comments') {
+        if (!me) return fail(40102, '请先登录。')
+        return personalRows(db, me, Number(query.page), Number(query.page_size))
+      }
       if (path === '/users/me') return me ?? fail(40102, '登录已过期')
       if (path === '/boards' && method === 'GET') return { list: db.boards }
       if (path === '/posts' && method === 'GET' || path.startsWith('/users/me/')) {
@@ -144,6 +170,9 @@ export async function simulate(path: string, options: RequestOptions) {
       }
       const [, kind, rawId, action] = path.split('/')
       const id = Number(rawId)
+      if (kind === 'comments' || (kind === 'posts' && action === 'comments')) {
+        return simulateComments(db, me, kind, id, action, options, fail)
+      }
       if (kind === 'posts' && method === 'GET') {
         const entry = db.posts.find(p => p.id === id && p.status !== 'deleted')
         if (!entry) fail(40401, '帖子不存在')
@@ -183,6 +212,8 @@ export async function simulate(path: string, options: RequestOptions) {
         const index = ids.indexOf(me.id)
         if (method === 'PUT' && index < 0) {
           ids.push(me.id)
+          notify(db, entry.owner, action + '_post', action === 'like' ? '点赞了你的帖子' : '收藏了你的帖子',
+            entry.id, entry.title, me)
           if (action === 'favorite') {
             entry.savedAt ??= {}
             entry.savedAt[me.id] = Date.now()
@@ -201,6 +232,8 @@ export async function simulate(path: string, options: RequestOptions) {
           fail(40001, '请填写具体原因')
         }
         entry.status = 'deleted'
+        if (admin && entry.owner !== me.id) notify(db, entry.owner, 'delete_post', '你的帖子已删除',
+          entry.id, entry.title, undefined, undefined, false, String(query.reason_detail || query.reason_code))
         return null
       }
       if (entry.owner !== me.id) fail(40302, '只有作者可以编辑')

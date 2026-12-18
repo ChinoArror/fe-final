@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import visitor from '../assets/tenzor.png'
 import { useRouter } from 'vue-router'
 import { Bookmark, Ellipsis, Eye, Flag, LockKeyhole, MessageSquare, ThumbsUp, UserRound } from '@lucide/vue'
@@ -8,13 +8,20 @@ import { useSession } from '../stores/session'
 import { useForum } from '../stores/forum'
 import PostMedia from './PostMedia.vue'
 import BaseDialog from './BaseDialog.vue'
+import ReportDialog from './ReportDialog.vue'
 
-const props = defineProps<{ post: Post; full?: boolean }>()
+const props = defineProps<{ post: Post; full?: boolean; own?: boolean; collection?: boolean }>()
 const emit = defineEmits<{ edit: []; remove: []; unsaved: [] }>()
 const router = useRouter()
 const session = useSession()
 const forum = useForum()
 const menu = ref(false)
+const more = ref<HTMLButtonElement>()
+function closeReport() {
+  reporting.value = false
+  void nextTick(() => more.value?.focus({ preventScroll: true }))
+}
+const reporting = ref(false)
 const failed = ref(false)
 const link = computed(() => ({ name: 'post', params: { id: props.post.id } }))
 const reactions = [
@@ -25,6 +32,7 @@ const bounce = ref(new Set<string>())
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 function reset() {
   menu.value = false
+  reporting.value = false
   timers.forEach(timer => clearTimeout(timer))
   timers.clear()
   bounce.value.clear()
@@ -67,11 +75,12 @@ async function copy() {
       </span>
       <div class="byline">
         <strong>{{ post.author.nickname }}</strong>
+        <small v-if="own && post.is_anonymous"> · 匿名发布</small>
         <span>{{ dateLabel(post.created_at) }}</span>
       </div>
       <span v-if="post.is_pinned" class="flag"><Flag :size="15" />置顶</span>
       <span v-if="post.status === 'locked'" class="flag locked"><LockKeyhole :size="15" />已锁定</span>
-      <button class="icon-button more-post" aria-label="更多帖子操作" @click="menu = true"><Ellipsis /></button>
+      <button ref="more" class="icon-button more-post" aria-label="更多帖子操作" @click="menu = true"><Ellipsis /></button>
     </header>
     <h1 v-if="full">{{ post.title }}</h1>
     <h2 v-else><RouterLink :to="link">{{ post.title }}</RouterLink></h2>
@@ -86,20 +95,27 @@ async function copy() {
       <button @click="comments"><MessageSquare /><span class="sr-only">评论</span>{{ post.comment_count ?? '—' }}</button>
       <button v-for="item in reactions" :key="item.name" :aria-pressed="post[item.flag]"
         :aria-label="(post[item.flag] ? '取消' : '') + item.label + (post[item.count] == null ? '' : '，共 ' + post[item.count])"
-        :disabled="forum.pending.has(post.id + ':' + item.name)" @click="toggle(item)">
+        :disabled="forum.pending.has(post.id + ':' + item.name) ||
+          collection && item.name === 'favorite' && (!forum.active || post.status !== 'normal')" @click="toggle(item)">
         <component :is="item.icon" :class="{ bounce: bounce.has(item.name) && post[item.flag] }"
           @animationend="bounce.delete(item.name)" />{{ item.name === 'like' || full ? post[item.count] ?? '—' : '' }}
       </button>
     </footer>
+    <p v-if="collection && (!forum.active || post.status !== 'normal')" class="hint">
+      {{ !forum.active ? '账号已封禁' : '帖子已锁定' }}，暂时无法取消收藏。
+    </p>
     <BaseDialog v-if="menu" title="帖子操作" @close="menu = false">
       <div class="choices">
         <button v-if="!full" @click="menu = false; router.push(link)">查看详情</button>
         <button @click="copy">复制链接</button>
+        <button v-if="!own && !session.guest && !post.is_author && post.permissions?.can_report"
+          @click="menu = false; reporting = true">举报帖子</button>
         <button v-if="full && forum.active && post.is_author && post.permissions?.can_edit"
           @click="menu = false; emit('edit')">编辑帖子</button>
         <button v-if="full && forum.active && (post.is_author || session.identity === 'admin') && post.permissions?.can_delete"
           class="error" @click="menu = false; emit('remove')">删除帖子</button>
       </div>
     </BaseDialog>
+    <ReportDialog v-if="reporting" type="post" :id="post.id" :excerpt="post.title" @close="closeReport" />
   </article>
 </template>

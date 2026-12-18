@@ -1,22 +1,24 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { House, LogIn, LogOut, Menu, MessageSquareMore, Plus, Search, Send, ShieldCheck, UserRound } from '@lucide/vue'
 import { preview } from '../app/catalog'
 import { lengthOf } from '../api/forum'
 import BaseDialog from '../components/BaseDialog.vue'
-import StatePanel from '../components/StatePanel.vue'
+import InboxDialog from '../components/InboxDialog.vue'
+import { useInbox } from '../stores/inbox'
 import { identityLabels, useSession } from '../stores/session'
 import visitor from '../assets/tenzor.png'
 
 const route = useRoute()
 const router = useRouter()
 const session = useSession()
-const panel = ref<'account' | 'messages' | null>(null)
+const panel = ref<'account' | null>(null)
+const inbox = useInbox()
 const keyword = ref('')
 const searchError = ref(false)
 const avatarFailed = ref(false)
-const title = computed(() => panel.value === 'messages' ? '消息' : '我的账户')
+watch(() => session.user?.avatar_url, () => { avatarFailed.value = false })
 watch(() => route.query.keyword, value => {
   keyword.value = typeof value === 'string' ? value : ''
   searchError.value = false
@@ -41,13 +43,10 @@ function search() {
   if (searchError.value) return
   void router.push({ name: 'discover', query: { board_id: route.query.board_id, keyword: term || undefined } })
 }
-function closePanel() {
-  panel.value = null
-  if (route.query.inbox) {
-    const query = { ...route.query }
-    delete query.inbox
-    void router.replace({ path: route.path, query })
-  }
+function openInbox() {
+  const to = { path: route.path, query: { ...route.query, inbox: 'like' }, hash: route.hash }
+  if (session.guest) return session.askLogin(router.resolve(to).fullPath)
+  void router.push({ ...to, state: { inboxSource: route.fullPath } })
 }
 </script>
 
@@ -92,8 +91,10 @@ function closePanel() {
     <nav class="rail" aria-label="主要导航">
       <button :class="{ chosen: route.meta.section === 'discover' }"
         :aria-current="route.name === 'discover' ? 'page' : undefined" @click="navigate('/')"><House />发现</button>
-      <button @click="session.guest ? session.askLogin('/?inbox=like') : panel = 'messages'">
+      <button :class="{ chosen: !!route.query.inbox }" aria-haspopup="dialog"
+        :aria-label="'消息，' + inbox.counts.total + ' 条未读'" @click="openInbox">
         <MessageSquareMore />消息
+        <span v-if="inbox.counts.total" class="badge">{{ inbox.counts.total > 99 ? '99+' : inbox.counts.total }}</span>
       </button>
       <button :class="{ chosen: route.meta.section === 'me' }" :aria-current="route.name === 'me' ? 'page' : undefined"
         @click="navigate('/me')"><UserRound />我的</button>
@@ -108,13 +109,13 @@ function closePanel() {
       </RouterView>
     </main>
   </div>
-  <BaseDialog v-if="panel || route.query.inbox && !session.guest"
-    :title="route.query.inbox ? '消息' : title" @close="closePanel">
-    <StatePanel v-if="panel === 'messages' || route.query.inbox" title="暂无消息" detail="点赞、回复和系统通知会显示在这里。" />
-    <div v-else class="stack">
+  <InboxDialog v-if="route.query.inbox && !session.guest" />
+  <BaseDialog v-else-if="panel" title="我的账户" @close="panel = null">
+    <div class="stack">
       <strong>{{ session.name }} · {{ identityLabels[session.identity] }}</strong>
       <p v-if="preview">本地预览 · 示例数据</p>
       <p v-if="session.identity === 'banned'">账号已封禁，仍可浏览和搜索帖子。</p>
+      <button class="text-link" @click="panel = null; openInbox()">消息（{{ inbox.counts.total }} 条未读）</button>
       <RouterLink class="text-link" to="/me" @click="panel = null">个人中心</RouterLink>
       <button class="secondary" @click="session.signOut"><LogOut :size="18" />退出登录</button>
     </div>

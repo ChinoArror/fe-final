@@ -2,7 +2,7 @@
 import { onMounted, onBeforeUnmount, ref, useId } from 'vue'
 import { X } from '@lucide/vue'
 
-const props = defineProps<{ title: string; busy?: boolean; persistent?: boolean }>()
+const props = defineProps<{ title: string; busy?: boolean; persistent?: boolean; canClose?: () => boolean }>()
 defineEmits<{ close: [] }>()
 const heading = useId()
 const element = ref<HTMLDialogElement>()
@@ -17,6 +17,7 @@ function finishClose() {
 
 function dismiss() {
   if (props.busy || !element.value?.open || timer !== undefined) return
+  if (props.canClose && !props.canClose()) return
   if (!reduced || reduced.matches) return finishClose()
   element.value.classList.add('leaving')
   // The native dialog owns focus and scroll locking until the exit has finished.

@@ -18,7 +18,7 @@ type Item = {
 const formats: Record<string, string> = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
 }
-export function useUploadQueue() {
+export function useUploadQueue(usage: 'post' | 'avatar' = 'post') {
   const session = useSession()
   const items = reactive<Item[]>([])
   const blocked = computed(() => items.some(i => !i.picture || i.broken))
@@ -27,7 +27,7 @@ export function useUploadQueue() {
   let stopped = false
   let running = 0
   function pump() {
-    if (stopped || session.guest || session.identity === 'banned') return
+    if (stopped || session.guest || usage === 'post' && session.identity === 'banned') return
     for (const item of items) {
       if (running >= 3) break
       if (item.file && !item.controller && !item.picture && !item.error) void send(item, item.file)

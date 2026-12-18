@@ -48,7 +48,14 @@ async function submit() {
     await session.login(register.value ? 'register' : 'login',
       { student_no: fields.student_no, password: fields.password }, controller.signal)
     session.destination = ''
-    if (next) await router.push(next)
+    if (next) {
+      const target = router.resolve(next)
+      const from = router.currentRoute.value.fullPath
+      const source = router.resolve({ path: target.path, query: { ...target.query, inbox: undefined }, hash: target.hash })
+      if (target.query.inbox && source.fullPath === from) {
+        await router.push({ path: target.path, query: target.query, hash: target.hash, state: { inboxSource: from } })
+      } else await router.push(next)
+    }
     await nextTick()
     if (document.activeElement === document.body) document.getElementById('content')?.focus({ preventScroll: true })
   } catch (error) {
