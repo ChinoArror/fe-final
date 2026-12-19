@@ -32,6 +32,7 @@ function changeMode() {
   fields.password = fields.confirm = ''
   errors.student_no = errors.password = errors.confirm = errors.form = ''
   show.value = false
+  void nextTick(() => form.value?.querySelector<HTMLInputElement>('[name=student_no]')?.focus())
 }
 async function submit() {
   if (busy.value) return
@@ -88,7 +89,7 @@ function close() {
 
 <template>
   <BaseDialog :title="register ? '注册 Tenzor 账号' : '登录解锁更多功能'" @close="close">
-    <form ref="form" class="stack auth-form" novalidate @submit.prevent="submit">
+    <form ref="form" :key="String(register)" class="stack auth-form" novalidate @submit.prevent="submit">
       <Send class="auth-plane" :size="44" aria-hidden="true" />
       <p v-if="preview" class="hint">本地预览，数据保存在此浏览器。请使用虚构学号与测试密码。</p>
       <label>学号

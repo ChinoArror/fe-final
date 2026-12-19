@@ -79,9 +79,10 @@ async function submit(reason?: Reason) {
     <p v-if="loaded && !selected.length">当前页没有可重试的失败项，请重新核对帖子状态。</p>
   </div>
   <article v-for="row in rows" :key="row.id" class="review-row">
-    <input v-if="selecting && available.includes(row.id) && (!retry || failures.some(f => f.id === row.id))"
-      v-model="selected" type="checkbox" :value="row.id" :aria-label="'选择帖子 ' + row.title"
-      :disabled="!selected.includes(row.id) && selected.length >= 100" />
+    <label v-if="selecting && available.includes(row.id) && (!retry || failures.some(f => f.id === row.id))">
+      <input v-model="selected" type="checkbox" :value="row.id" :aria-label="'选择帖子 ' + row.title"
+        :disabled="!selected.includes(row.id) && selected.length >= 100" />
+    </label>
     <div>
       <div class="review-meta">
         <span># {{ row.board.name }}</span><span>{{ row.author.nickname }}</span><time>{{ dateLabel(row.created_at) }}</time>

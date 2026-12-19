@@ -55,7 +55,7 @@ async function remove(reason?: Reason) {
 </script>
 
 <template>
-  <BaseDialog v-if="mod.admin" class="report-case" :title="'举报 #' + row.id" @close="emit('close')">
+  <BaseDialog v-if="mod.admin" class="report-case" drawer :title="'举报 #' + row.id" @close="emit('close')">
     <div class="stack">
       <ReportSummary :row="row" />
       <p>举报人：{{ row.reporter?.nickname || '未提供' }}</p>

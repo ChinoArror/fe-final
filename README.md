@@ -4,7 +4,7 @@
 
 # Tenzor Forum
 
-校园匿名论坛前端，使用 Vue 3、TypeScript、Vue Router、Pinia 和 Axios。已实现至 CP12，覆盖会话、发现、板块、发布编辑、详情、点赞收藏、评论和楼中楼、举报、消息、个人中心、用户管理与内容审核。业务接口约定见 [API.md](API.md)。
+校园匿名论坛前端，使用 Vue 3、TypeScript、Vue Router、Pinia 和 Axios。已推进至 CP14，覆盖会话、发现、板块、发布编辑、详情、点赞收藏、评论和楼中楼、举报、消息、个人中心、用户管理与内容审核。业务接口约定见 [API.md](API.md)。
 
 ## 本地开发
 
@@ -51,6 +51,6 @@ npm run dev
 
 `npm run build` 执行类型检查与生产打包。`npm run preview` 预览已生成的 dist。404 字体及其 [OFL 许可](public/fonts/PostNoBillsColombo-OFL.txt) 随站点发布。
 
-## 后续验证入口
+## 本地验证
 
-`npm test` 运行 Vitest，`npm run test:watch` 进入监听，`npm run test:e2e` 使用 Playwright。当前仅配置入口，尚无测试用例。端到端测试默认不录屏、不截图、不保存跟踪记录。真实数据验证使用本人控制的账号与内容。
+在项目根目录运行 `npm run typecheck` 检查类型。自动化测试用例、Vitest 与 Playwright 配置及验收记录仅保留在本地。真实联调仅使用本人控制的账号与内容，查看匿名身份时禁止录制。

@@ -44,7 +44,7 @@ export const useSession = defineStore('session', () => {
     set(value: string) {
       clearTimeout(timer)
       toast.value = value
-      if (value) timer = setTimeout(() => { toast.value = '' }, 3600)
+      if (value) timer = setTimeout(() => { toast.value = '' }, 3100)
     },
   })
   onScopeDispose(() => clearTimeout(timer))

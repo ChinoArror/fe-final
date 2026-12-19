@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { Hash, ChevronDown, Plus, Trash2 } from '@lucide/vue'
+import { Hash, Plus, Trash2 } from '@lucide/vue'
+import BoardPicker from '../components/BoardPicker.vue'
 import { preview } from '../app/catalog'
 import { useSession } from '../stores/session'
 import { useForum } from '../stores/forum'
@@ -108,13 +109,7 @@ function saved(board?: Board) {
     <div class="stream" :class="{ intro }">
       <div class="stream-head">
         <h1>发现</h1>
-        <label class="select">
-          <select :value="selected" aria-label="选择板块" @change="router.push(target(Number(($event.target as HTMLSelectElement).value)))">
-            <option :value="0">全部板块</option>
-            <option v-for="board in forum.boards" :key="board.id" :value="board.id">{{ board.name }}</option>
-          </select>
-          <ChevronDown :size="17" />
-        </label>
+        <BoardPicker all :value="selected" @select="router.push(target($event))" />
         <button class="icon-button" aria-label="创建板块" @click="open()"><Plus /></button>
         <button v-if="current && session.identity === 'admin'" class="icon-button" aria-label="删除当前板块"
           @click="open(current)"><Trash2 /></button>
@@ -142,7 +137,7 @@ function saved(board?: Board) {
       </StatePanel>
       <template v-else>
         <PostCard v-for="post in visible.list" :key="post.id" :post="post" />
-        <Pager :page="page" :more="visible.has_more" @change="router.push(target(selected, $event))" />
+        <Pager v-if="page > 1 || visible.has_more" :page="page" :more="visible.has_more" @change="router.push(target(selected, $event))" />
       </template>
       <p v-if="preview" class="preview-note">本地预览 · 示例内容</p>
     </div>

@@ -11,6 +11,37 @@
 @keyframes dismiss-veil { to { opacity: 0; } }
 @keyframes spin { to { transform: rotate(1turn); } }
 
+dialog.drawer {
+  --origin: translateX(100%);
+  width: min(460px, 94%);
+  max-width: none;
+  max-height: 100dvh;
+  height: 100dvh;
+  margin: 0 0 0 auto;
+  border-radius: 18px 0 0 18px;
+  padding-block: max(18px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
+  padding-right: max(24px, env(safe-area-inset-right));
+}
+dialog.drawer > .dialog-head {
+  position: sticky;
+  top: calc(-1 * max(18px, env(safe-area-inset-top)));
+  background: white;
+  z-index: 1;
+}
+@media (max-width: 699px) {
+  dialog.drawer {
+    --origin: translateY(100%);
+    width: 100%;
+    height: fit-content;
+    max-height: 88dvh;
+    margin: auto 0 0;
+    border-radius: 18px 18px 0 0;
+    padding-inline: 16px;
+  }
+}
+@keyframes open-drawer { from { transform: var(--origin); } }
+@keyframes close-drawer { to { transform: var(--origin); } }
+
 @media (prefers-reduced-motion: no-preference) {
   .stream.intro .post-card:nth-of-type(-n+3) { animation: rise 170ms var(--ease-out) backwards; }
   .stream.intro .post-card:nth-of-type(2) { animation-delay: 40ms; }
@@ -22,6 +53,11 @@
     animation: dismiss-panel var(--short) var(--ease-in) forwards;
   }
   dialog[open].leaving::backdrop { animation: dismiss-veil var(--short) var(--ease-in) forwards; }
+  dialog[open].drawer { animation: open-drawer 240ms cubic-bezier(.22, 1, .36, 1); }
+  dialog[open].drawer.leaving { animation: close-drawer 180ms var(--ease-in) forwards; }
+  dialog[open]:has(> .choices):not(.drawer) { animation: veil 150ms ease-out; }
+  dialog[open].leaving:has(> .choices):not(.drawer) { animation: dismiss-veil 150ms ease-in forwards; }
+  .auth-form { animation: veil 150ms ease-out; }
   .spinner { animation: spin 900ms linear infinite; }
   .primary, .icon-button { transition: transform var(--short) var(--ease-out); }
   .primary:active:not(:disabled), .icon-button:active { transform: scale(.97); }

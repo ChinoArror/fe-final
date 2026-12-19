@@ -19,7 +19,7 @@ button, input, select { color: inherit; font: inherit; min-inline-size: 0; }
 input { caret-color: var(--accent); }
 button, select, a { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button, select { border: none; padding: 0; background: transparent; }
-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; min-width: 44px; }
 button:disabled { cursor: not-allowed; color: var(--secondary); background: var(--soft); }
 svg { flex: none; }
 img { display: block; max-width: 100%; }
@@ -48,6 +48,17 @@ main:focus { outline: none; }
 .icon-button { width: 44px; height: 44px; border-radius: 50%; flex: none; }
 .icon-button svg { width: 21px; }
 .text-link, .back { color: var(--accent-text); display: inline-flex; align-items: center; min-height: 44px; }
+.brand, .text-link, .board-tag, .query a, .lost a { min-width: 44px; min-height: 44px; }
+.lost a, .query a { display: inline-flex; align-items: center; }
+.post-card h2 a, .review-row h2 a { display: block; position: relative; }
+.post-card h2 a::after, .review-row h2 a::after {
+  content: ""; position: absolute; inset-inline: 0; top: 50%; height: 44px; transform: translateY(-50%);
+}
+.post-card h2 a:focus-visible, .review-row h2 a:focus-visible { border-radius: 2px; }
+input::placeholder, textarea::placeholder { color: var(--secondary); opacity: 1; }
+input:is([type=radio], [type=checkbox]):not(:checked) { outline: 1px solid var(--control); outline-offset: -1px; }
+input:is([type=radio], [type=checkbox]):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+input[type=radio] { border-radius: 50%; }
 .surface { background: var(--surface); }
 .back { margin-bottom: 8px; }
 .avatar {

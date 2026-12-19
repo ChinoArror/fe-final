@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { moveTab } from '../composables/useMotion'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search, ShieldBan, ShieldCheck } from '@lucide/vue'
@@ -95,7 +96,7 @@ function go(n: number) {
 <template>
   <section v-if="mod.admin" class="moderation">
     <h1>管理中心</h1>
-    <nav id="admin-tabs" class="tabs" aria-label="管理功能">
+    <nav id="admin-tabs" class="tabs" aria-label="管理功能" @keydown="moveTab">
       <RouterLink to="/admin/users">用户管理 <span v-if="userTotal != null">{{ userTotal }}</span></RouterLink>
       <RouterLink to="/admin/posts">帖子审查 <span v-if="postTotal != null">{{ postTotal }}</span></RouterLink>
     </nav>

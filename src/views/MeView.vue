@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { moveTab } from '../composables/useMotion'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { LogOut, Pencil, Trash2 } from '@lucide/vue'
@@ -104,7 +105,7 @@ async function remove(params?: Reason) {
       </div>
       <p>{{ session.user.bio?.trim() || '这个人很懒，什么都没有写' }}</p>
       <p v-if="session.identity === 'banned'" class="error">{{ session.user.ban_reason || '账号已封禁，仍可编辑资料。' }}</p>
-      <nav class="tabs" aria-label="个人记录">
+      <nav class="tabs" aria-label="个人记录" @keydown="moveTab">
         <RouterLink v-for="(label, key) in tabs" :key="key" :to="change(key, pages[key])"
           :aria-current-value="tab === key ? 'page' : 'false'" :class="{ chosen: tab === key }">{{ label }}</RouterLink>
       </nav>

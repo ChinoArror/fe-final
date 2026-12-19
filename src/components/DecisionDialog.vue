@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { lengthOf } from '../api/forum'
 import { asFailure } from '../api/client'
 import BaseDialog from './BaseDialog.vue'
@@ -11,6 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<InstanceType<typeof BaseDialog>>()
 const field = ref<HTMLTextAreaElement>()
+const noteId = useId()
 const text = ref('')
 const error = ref('')
 const busy = ref(false)
@@ -36,10 +37,11 @@ async function save() {
       <slot />
       <label v-if="props.note">{{ props.note }}{{ required ? '（必填）' : '（选填）' }}
         <textarea ref="field" v-model="text" :aria-required="required" :readonly="busy" rows="3"
-          :aria-invalid="lengthOf(text) > 200" @input="error = ''" />
-        <small :class="{ error: lengthOf(text) > 200 }">{{ lengthOf(text) }}/200</small>
+          :aria-invalid="lengthOf(text) > 200 || !!(required && error && !text.trim())"
+          :aria-describedby="error ? noteId + '-error' : noteId" @input="error = ''" />
+        <small :id="noteId" :class="{ error: lengthOf(text) > 200 }">{{ lengthOf(text) }}/200</small>
       </label>
-      <p v-if="error" role="alert" class="error">{{ error }}</p>
+      <p v-if="error" :id="noteId + '-error'" role="alert" class="error">{{ error }}</p>
       <div class="actions">
         <button type="button" class="secondary" :disabled="busy" @click="dialog?.dismiss()">取消</button>
         <button class="primary" :class="{ danger }" :disabled="busy">{{ busy ? '提交中…' : confirm }}</button>

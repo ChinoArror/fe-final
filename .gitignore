@@ -11,6 +11,12 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Local tests and runner configuration
+/test/
+/tests/
+/playwright.config.*
+/vitest.config.*
 coverage/
 playwright-report/
 test-results/

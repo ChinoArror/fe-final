@@ -2,7 +2,7 @@
 import { onMounted, onBeforeUnmount, ref, useId } from 'vue'
 import { X } from '@lucide/vue'
 
-const props = defineProps<{ title: string; busy?: boolean; persistent?: boolean; canClose?: () => boolean }>()
+const props = defineProps<{ title: string; busy?: boolean; drawer?: boolean; persistent?: boolean; canClose?: () => boolean }>()
 defineEmits<{ close: [] }>()
 const heading = useId()
 const element = ref<HTMLDialogElement>()
@@ -21,7 +21,7 @@ function dismiss() {
   if (!reduced || reduced.matches) return finishClose()
   element.value.classList.add('leaving')
   // The native dialog owns focus and scroll locking until the exit has finished.
-  timer = setTimeout(finishClose, 150)
+  timer = setTimeout(finishClose, props.drawer ? 180 : 150)
 }
 
 function motionChanged() {
@@ -55,7 +55,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <dialog ref="element" :aria-labelledby="heading" @close="$emit('close')"
+  <dialog ref="element" :class="{ drawer }" :aria-labelledby="heading" @close="$emit('close')"
     @cancel.prevent="dismiss" @pointerdown="startedOutside = outside($event)" @click="backdropClick">
     <header class="dialog-head">
       <h2 :id="heading">{{ title }}</h2>

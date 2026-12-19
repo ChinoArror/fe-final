@@ -3,6 +3,8 @@ import { nextTick, ref, watch, watchEffect } from 'vue'
 import { ChevronLeft, ChevronRight, ImageOff, Maximize2 } from '@lucide/vue'
 import type { Picture } from '../api/forum'
 import BaseDialog from './BaseDialog.vue'
+import { useMotion } from '../composables/useMotion'
+const motion = useMotion()
 
 const props = defineProps<{ images: Picture[]; initial: number }>()
 const index = ref(0)
@@ -52,7 +54,7 @@ function swipe(event: TouchEvent) {
       <div class="slide" :style="{ '--direction': direction }" @touchend="swipe"
         @touchstart="start = $event.touches.length === 1 ? $event.touches[0] : undefined">
         <button v-if="failed" class="image-fallback" @click="failed = false"><ImageOff />加载失败，点击重试</button>
-        <Transition v-else name="picture">
+        <Transition v-else name="picture" :css="motion">
           <img v-if="images[index]" :key="index" :src="images[index]?.url" :alt="'帖子配图 ' + (index + 1)"
             @error="index === Number(($event.target as HTMLElement).dataset.index) && (failed = true)" :data-index="index" />
         </Transition>

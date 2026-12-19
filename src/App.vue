@@ -5,6 +5,8 @@ import { useSession } from './stores/session'
 import { allows } from './domain/forum'
 import AuthDialog from './components/AuthDialog.vue'
 import StatePanel from './components/StatePanel.vue'
+import { useMotion } from './composables/useMotion'
+const motion = useMotion()
 
 const session = useSession()
 const router = useRouter()
@@ -36,5 +38,9 @@ function retry(asGuest: boolean) {
   </StatePanel>
   <RouterView v-else />
   <AuthDialog v-if="session.loginOpen && !session.restoreError" />
-  <div v-if="session.message" class="toast" role="status">{{ session.message }}</div>
+  <div role="status" aria-atomic="true">
+    <Transition name="toast" :css="motion">
+      <div v-if="session.message" class="toast">{{ session.message }}</div>
+    </Transition>
+  </div>
 </template>

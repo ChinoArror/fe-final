@@ -119,6 +119,11 @@ dialog.inbox[open] {
   .inbox-body nav svg { display: none; }
   .report-options { grid-template-columns: 1fr; }
 }
+@media (max-height: 400px) {
+  dialog.inbox[open] { height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); padding-block: 4px 8px; }
+  .inbox .dialog-head { margin-bottom: 0; }
+  .inbox-body { gap: 4px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   dialog.inbox[open], dialog.inbox[open].leaving {
     animation: none;

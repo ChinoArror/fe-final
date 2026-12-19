@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { moveTab } from '../composables/useMotion'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { queueLink, useModeration } from '../stores/moderation'
@@ -125,7 +126,7 @@ mod.refresh()
 <template>
   <BaseDialog class="inbox" title="消息" @close="close">
     <div class="inbox-body">
-      <nav aria-label="消息分类">
+      <nav aria-label="消息分类" @keydown="moveTab">
         <button v-for="(label, key) in categories" :key="key" :aria-pressed="key === active"
           :aria-label="label + '，' + inbox.counts[key] + ' 条未读' + (key === 'system' && mod.total ? '，' + mod.total + ' 条待办' : '')" @click="select(key)">
           <component :is="icons[key]" :size="18" />{{ label }}

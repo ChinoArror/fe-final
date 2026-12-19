@@ -84,7 +84,8 @@ export const useModeration = defineStore('moderation', () => {
     pending.value = []
     cancel()
   }
-  watch([admin, () => session.version], () => { clear(); refresh() }, { immediate: true, flush: 'sync' })
+  // A session rotation updates the user and version in the same tick. Fetch once before render.
+  watch([admin, () => session.version], () => { clear(); refresh() }, { immediate: true })
   const visible = () => { if (!document.hidden) refresh() }
   document.addEventListener('visibilitychange', visible)
   onScopeDispose(() => { clear(); document.removeEventListener('visibilitychange', visible) })

@@ -10,6 +10,7 @@ import { useDraft } from '../stores/draft'
 import { useUploadQueue } from '../composables/useUploadQueue'
 import BackLink from '../components/BackLink.vue'
 import BoardDialog from '../components/BoardDialog.vue'
+import BoardPicker from '../components/BoardPicker.vue'
 import BaseDialog from '../components/BaseDialog.vue'
 import StatePanel from '../components/StatePanel.vue'
 import RecentPostsDialog from '../components/RecentPostsDialog.vue'
@@ -185,12 +186,10 @@ async function submit(confirmed = false) {
       <h1>{{ id ? '编辑帖子' : '发帖' }}</h1>
       <p v-if="denied || !forum.active" class="error" role="alert">目前无法提交，请在离开前复制需要保留的内容。</p>
       <div class="board-picker">
-        <label>板块
-          <select v-model="board" name="board_id" :disabled="cannotWrite" :aria-invalid="!!errors.board_id" :aria-describedby="errors.board_id ? 'error-board_id' : undefined" @blur="validateField('board_id')" @change="errors.board_id = ''">
-            <option :value="0">请选择板块</option>
-            <option v-for="b in forum.boards" :key="b.id" :value="b.id">{{ b.name }}</option>
-          </select>
-        </label>
+        <div>板块
+          <BoardPicker name="board_id" :value="board" :disabled="cannotWrite" :aria-invalid="!!errors.board_id"
+            :aria-describedby="errors.board_id ? 'error-board_id' : undefined" @select="board = $event; errors.board_id = ''" />
+        </div>
         <button type="button" class="text-link" :disabled="cannotWrite" @click="showBoard = true"><Plus :size="18" />创建板块</button>
       </div>
       <small v-if="errors.board_id" id="error-board_id" class="error" role="alert">{{ errors.board_id }}</small>
