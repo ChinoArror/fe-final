@@ -101,10 +101,26 @@ export const useSession = defineStore('session', () => {
   window.addEventListener('storage', event => {
     if (ticket && event.key === invalidation(ticket.key) && event.newValue) end(false)
   })
+  let rechecking = false
+  async function refreshAccess() {
+    if (!ticket || !user.value || rechecking) return
+    const current = ticket
+    const previous = user.value
+    rechecking = true
+    try {
+      const account = await currentUser(current.token, scope.signal)
+      if (ticket !== current || user.value !== previous) return
+      if (account.status !== previous.status || account.role !== previous.role) rotate(current, account)
+      else if (account.ban_reason !== previous.ban_reason) user.value = account
+    } catch (err) {
+      if (ticket === current && asFailure(err).code === 40102) expire()
+    } finally { rechecking = false }
+  }
   function recheck() {
     if (!ticket) return
     if (ticket.expires <= Date.now()) return expire()
     try { if (localStorage.getItem(invalidation(ticket.key))) end(false) } catch { /* optional */ }
+    if (!document.hidden) void refreshAccess()
   }
   window.addEventListener('pageshow', recheck)
   document.addEventListener('visibilitychange', recheck)
@@ -161,6 +177,7 @@ export const useSession = defineStore('session', () => {
       const failure = asFailure(err)
       if (failure.code === 40102 && ticket) expire()
       if (failure.code === 40301 && user.value) user.value = { ...user.value, status: 'banned' }
+      if (failure.code === 40301 || failure.code === 40302 && identity.value === 'admin') void refreshAccess()
       throw failure
     } finally {
       current.removeEventListener('abort', abort)

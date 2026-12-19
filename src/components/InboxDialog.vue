@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
+import { queueLink, useModeration } from '../stores/moderation'
+import ReportSummary from './ReportSummary.vue'
 import { Bell, Bookmark, LockKeyhole, MessageSquare, Pin, ShieldBan, ShieldCheck, ThumbsUp, Trash2 } from '@lucide/vue'
 import { categories, category, getNotices, type Category, type Notice } from '../api/community'
 import { dateLabel } from '../api/forum'
@@ -14,6 +16,7 @@ import StatePanel from './StatePanel.vue'
 
 const session = useSession()
 const inbox = useInbox()
+const mod = useModeration()
 const router = useRouter()
 const route = useRoute()
 const icons = { like: ThumbsUp, reply: MessageSquare, system: Bell }
@@ -73,6 +76,15 @@ function destination(row: Notice) {
   if (!t?.post_id || t.type === 'account' || t.is_deleted || row.action.startsWith('delete_')) return
   return { name: 'post', params: { id: t.post_id }, hash: t.comment_id ? '#comment-' + t.comment_id : '' }
 }
+async function navigate(target: RouteLocationRaw) {
+  if (pushed()) {
+    const { path, query, hash } = router.resolve(target)
+    await router.replace({ path, query, hash, state: { inboxSource: null } })
+  } else {
+    const failure = await router.replace(source.value)
+    if (!failure && session.user) await router.push(target)
+  }
+}
 async function read(scope: 'all' | 'category' | Notice) {
   if (inbox.marking) return
   const key = active.value
@@ -96,11 +108,7 @@ async function read(scope: 'all' | 'category' | Notice) {
     }
     const target = row && destination(row)
     if (!target || disposed) return
-    if (pushed()) await router.replace({ ...target, state: { inboxSource: null } })
-    else {
-      const failure = await router.replace(source.value)
-      if (!failure && session.user) await router.push(target)
-    }
+    await navigate(target)
   } catch (err) {
     if (active.value === key) warning.value = '标记已读失败，请重试。' + asFailure(err).message
   }
@@ -111,6 +119,7 @@ function actors(row: Notice) {
   return count > row.actors.length ? (names ? names + ' 等 ' : '') + count + ' 人' : names
 }
 void inbox.refresh()
+mod.refresh()
 </script>
 
 <template>
@@ -118,9 +127,12 @@ void inbox.refresh()
     <div class="inbox-body">
       <nav aria-label="消息分类">
         <button v-for="(label, key) in categories" :key="key" :aria-pressed="key === active"
-          :aria-label="label + '，' + inbox.counts[key] + ' 条未读'" @click="select(key)">
+          :aria-label="label + '，' + inbox.counts[key] + ' 条未读' + (key === 'system' && mod.total ? '，' + mod.total + ' 条待办' : '')" @click="select(key)">
           <component :is="icons[key]" :size="18" />{{ label }}
-          <span v-if="inbox.counts[key]" class="badge">{{ inbox.counts[key] > 99 ? '99+' : inbox.counts[key] }}</span>
+          <span v-if="inbox.counts[key] || key === 'system' && mod.total" class="badge-group">
+            <span v-if="inbox.counts[key]" class="badge">{{ inbox.counts[key] > 99 ? '99+' : inbox.counts[key] }}</span>
+            <span v-if="key === 'system' && mod.total" class="badge todo">{{ mod.total > 99 ? '99+' : mod.total }}</span>
+          </span>
         </button>
       </nav>
       <section class="inbox-content" :aria-label="categories[active]">
@@ -132,6 +144,17 @@ void inbox.refresh()
         <p v-if="warning" role="alert" class="error">{{ warning }}</p>
         <p v-if="inbox.error" class="hint">未读数更新失败 <button class="text-link" @click="inbox.refresh()">重试</button></p>
         <div ref="list" :key="active" class="inbox-list" :class="{ stagger: first }" tabindex="0">
+          <section v-if="mod.admin && active === 'system' && page === 1" class="inbox-queue">
+            <div class="mod-tools">
+              <strong>待处理举报 {{ mod.total }}</strong>
+              <button class="text-link" @click="navigate(queueLink())">查看全部</button>
+            </div>
+            <p v-if="mod.failed" class="error">获取待办失败 <button class="text-link" @click="mod.refresh()">重试</button></p>
+            <p v-else-if="mod.total == null" role="status">正在加载待办…</p>
+            <button v-for="row in mod.pending" :key="row.id" class="queue-item" @click="navigate(queueLink(row, row))">
+              <ReportSummary :row="row" />
+            </button>
+          </section>
           <StatePanel v-if="result.status === 'error'" kind="error" :title="result.error.message">
             <button class="primary" @click="run()">重试</button>
           </StatePanel>

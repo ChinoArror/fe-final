@@ -9,6 +9,7 @@ import './styles/layout.css'
 import './styles/motion.css'
 import './styles/forum.css'
 import './styles/community.css'
+import './styles/admin.css'
 
 async function start() {
   if (import.meta.env.DEV && preview) {

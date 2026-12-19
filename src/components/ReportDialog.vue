@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onScopeDispose, ref, watch } from 'vue'
 import { useSession } from '../stores/session'
+import { useModeration } from '../stores/moderation'
 import { asFailure } from '../api/client'
 import { createReport, reasons, type Report } from '../api/community'
 import { lengthOf } from '../api/forum'
@@ -9,6 +10,7 @@ import BaseDialog from './BaseDialog.vue'
 const props = defineProps<{ type: Report['target_type']; id: number; excerpt: string }>()
 const emit = defineEmits<{ close: [] }>()
 const session = useSession()
+const mod = useModeration()
 const dialog = ref<InstanceType<typeof BaseDialog>>()
 const reason = ref<Report['reason_code']>()
 const note = ref('')
@@ -27,6 +29,7 @@ async function submit() {
   if (note.value.trim()) data.reason_detail = note.value.trim()
   try {
     await session.call(auth => createReport(data, auth), controller.signal)
+    mod.refresh(true)
     session.message = '举报已提交，等待管理员处理。'
     emit('close')
   } catch (err) {

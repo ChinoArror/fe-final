@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { Flag, Reply, ThumbsUp, Trash2, UserRound } from '@lucide/vue'
 import ReportDialog from './ReportDialog.vue'
+import RevealButton from './RevealButton.vue'
 import visitor from '../assets/tenzor.png'
 import { dateLabel, type CommentRow } from '../api/forum'
 import { useSession } from '../stores/session'
@@ -42,6 +43,8 @@ function animateLike() {
         <button v-if="!session.guest && session.identity !== 'banned' && row.permissions?.can_delete
           && (row.is_author || session.identity === 'admin')" class="delete-comment"
           :disabled="writing || pending" @click="$emit('remove')"><Trash2 />删除</button>
+        <RevealButton v-if="session.identity === 'admin' && row.is_anonymous"
+          :target="{ target_type: 'comment', target_id: row.id }" :excerpt="row.content" />
       </footer>
       <ReportDialog v-if="reporting" type="comment" :id="row.id" :excerpt="row.content" @close="reporting = false" />
     </div>

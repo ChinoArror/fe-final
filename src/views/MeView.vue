@@ -6,6 +6,7 @@ import { dateLabel, deleteComment, personalComments, personalPosts, removePost, 
 import { asFailure } from '../api/client'
 import { useSession, identityLabels } from '../stores/session'
 import { useForum } from '../stores/forum'
+import { useModeration } from '../stores/moderation'
 import { useLatestRequest } from '../composables/useLatestRequest'
 import visitor from '../assets/tenzor.png'
 import PostCard from '../components/PostCard.vue'
@@ -16,6 +17,7 @@ import DeleteDialog from '../components/DeleteDialog.vue'
 
 const session = useSession()
 const forum = useForum()
+const mod = useModeration()
 const route = useRoute()
 const router = useRouter()
 const tabs = { posts: '我的帖子', comments: '我的评论', favorites: '我的收藏' }
@@ -75,6 +77,7 @@ async function remove(params?: Reason) {
   try {
     if (target.kind === 'post') await session.call(auth => removePost(target.id, params, auth), controller.signal)
     else await session.call(auth => deleteComment(target.id, params, auth), controller.signal)
+    if (mod.admin) mod.changed([{ target_type: target.kind, target_id: target.id }])
     session.message = target.kind === 'post' ? '帖子已删除。' : '评论已删除。'
   } catch (err) {
     const failure = asFailure(err)
@@ -161,6 +164,7 @@ async function remove(params?: Reason) {
       @close="removing = undefined">
       <p class="report-excerpt">{{ removing.title }}</p>
       <p v-if="removing.replies">同时删除楼下的 {{ removing.replies }} 条回复。</p>
+      <p v-if="mod.admin">将处理该内容的全部待处理举报。</p>
       <p>删除后无法恢复，确认删除吗？</p>
     </DeleteDialog>
   </div>

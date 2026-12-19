@@ -4,11 +4,16 @@ import type { RequestOptions } from '../api/client'
 import type { User } from '../api/forum'
 
 type Message = Notice & { owner: number; actorIds?: number[] }
+export type LocalReport = Report & {
+  owner: number; status: string; id: number; created_at?: string; target_excerpt?: string; post_id?: number
+  handled_at?: string; handle_action?: string; handle_note?: string
+}
 export interface Community {
-  reports?: Array<Report & { owner: number; status: string; id: number }>
+  reports?: LocalReport[]
+  audits?: { actor: number; target_type: string; target_id: number; time: string }[]
   messages?: Message[]
 }
-type Target = { id: number; owner: number; status?: string; post?: number }
+type Target = { id: number; owner: number; status?: string; post?: number; title?: string; content?: string }
 type Fail = (code: number, message: string) => never
 
 function examples(): Message[] {
@@ -36,13 +41,13 @@ function examples(): Message[] {
       : action.endsWith('_user') ? { type: 'account' } : null,
   }))
 }
-export function notify(db: Community, owner: number, action: string, title: string, post_id: number,
+export function notify(db: Community, owner: number, action: string, title: string, post_id: number | undefined,
   excerpt: string, actor?: User, comment_id?: number, anonymous = false, reason?: string) {
   if (actor?.id === owner) return
   const messages = db.messages ??= examples()
   const type = !actor ? 'system' : action.startsWith('reply_') ? 'reply' : 'like'
   const existing = type === 'like' && messages.find(m => m.owner === owner && m.action === action &&
-    m.target?.post_id === post_id && m.target.comment_id === comment_id && m.actorIds)
+    m.target?.post_id === post_id && m.target?.comment_id === comment_id && m.actorIds)
   const actorIds = actor ? [actor.id, ...(existing ? existing.actorIds ?? [] : []).filter(id => id !== actor.id)] : []
   const actors = actor ? [{ nickname: anonymous ? '匿名用户' : actor.nickname }] : []
   if (existing) {
@@ -53,7 +58,7 @@ export function notify(db: Community, owner: number, action: string, title: stri
   messages.unshift({ owner, action, title, type, actors, actorIds, actor_count: actorIds.length,
     id: Math.max(Date.now(), (messages[0]?.id ?? 0) + 1), created_at: new Date().toISOString(),
     excerpt: Array.from(excerpt).slice(0, 90).join(''), reason, is_read: false,
-    target: { type: comment_id ? 'comment' : 'post', post_id, comment_id } })
+    target: { type: !post_id ? 'account' : comment_id ? 'comment' : 'post', post_id, comment_id } })
 }
 
 export function communityRequest(db: Community & { posts: Target[]; discussion?: Target[] },
@@ -69,7 +74,9 @@ export function communityRequest(db: Community & { posts: Target[]; discussion?:
     const reports = db.reports ??= []
     if (reports.some(r => r.owner === me.id && r.target_type === data.target_type &&
       r.target_id === target.id && r.status === 'pending')) fail(40905, '这条举报正在处理中。')
-    const record = { ...data, owner: me.id, status: 'pending', id: reports.length + 1 }
+    const record = { ...data, owner: me.id, status: 'pending', id: reports.length + 1,
+      created_at: new Date().toISOString(), post_id: target.post ?? target.id,
+      target_excerpt: (target.title || target.content)?.slice(0, 100) }
     reports.push(record)
     return record
   }

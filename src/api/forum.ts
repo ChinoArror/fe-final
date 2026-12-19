@@ -15,7 +15,7 @@ const imageUrl = z.string().trim().min(1).refine(value => {
     return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password
   } catch { return false }
 })
-const avatar = imageUrl.optional().catch(undefined)
+export const avatar = imageUrl.optional().catch(undefined)
 const optionalNumber = z.number().nullish().transform(value => value ?? undefined)
 const flag = z.boolean().nullish().transform(value => value === true)
 const user = z.object({
@@ -25,9 +25,12 @@ const user = z.object({
 })
 const login = z.object({ token: z.string().min(1), expires_in: z.number().positive(), user })
 const picture = z.object({ url: imageUrl, width: optionalNumber.optional(), height: optionalNumber.optional() })
-const permissions = z.object({ can_edit: flag, can_delete: flag, can_report: flag }).nullish()
-  .transform(value => value ?? { can_edit: false, can_delete: false, can_report: false })
-const post = z.object({
+const permissions = z.object({
+  can_edit: flag, can_delete: flag, can_report: flag, can_pin: flag, can_lock: flag, can_reveal: flag,
+}).nullish().transform(value => value ?? {
+  can_edit: false, can_delete: false, can_report: false, can_pin: false, can_lock: false, can_reveal: false,
+})
+export const post = z.object({
   id, title: z.string(), board, created_at: z.string(), is_anonymous: z.boolean(),
   favorited_at: z.string().nullish(),
   author: z.object({ id: z.number(), nickname: z.string(), avatar_url: avatar }),
@@ -42,7 +45,7 @@ const post = z.object({
 
 type RawPost = z.infer<typeof post>
 // Strip public anonymous identities before parsing or caching even malformed author fields.
-function sanitize(value: unknown) {
+export function sanitize(value: unknown) {
   if (!value || typeof value !== 'object' || !('is_anonymous' in value) || value.is_anonymous !== true) return value
   const author = 'author' in value && value.author
   const alias = author && typeof author === 'object' && 'id' in author && author.id === 0

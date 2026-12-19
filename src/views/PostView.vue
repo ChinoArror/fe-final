@@ -12,8 +12,11 @@ import CommentSection from '../components/CommentSection.vue'
 import ImageViewer from '../components/ImageViewer.vue'
 import StatePanel from '../components/StatePanel.vue'
 import PostCard from '../components/PostCard.vue'
+import PostActions from '../components/PostActions.vue'
+import { postTarget, useModeration } from '../stores/moderation'
 
 const session = useSession()
+const mod = useModeration()
 const forum = useForum()
 const router = useRouter()
 const route = useRoute()
@@ -35,6 +38,11 @@ watch(result, async state => {
   }
 })
 function dismiss() { removing.value = false }
+function flags(result: { is_locked: boolean; is_pinned: boolean }) {
+  if (!post.value) return
+  post.value.is_pinned = result.is_pinned
+  post.value.status = result.is_locked ? 'locked' : 'normal'
+}
 function updatePost(changes: Partial<Pick<Detail, 'comment_count' | 'status'>>) {
   if (!post.value) return
   Object.assign(post.value, changes)
@@ -60,12 +68,12 @@ async function remove(params?: Reason) {
   try {
     await session.call(auth => removePost(id, params, auth))
     dismiss()
-    forum.invalidate()
+    mod.changed([postTarget(id)])
     session.message = '帖子已删除。'
     if (route.name !== 'post' || Number(route.params.id) !== id) return
     post.value = undefined
     const back = history.state?.back
-    if (back && ['discover', 'me'].includes(String(router.resolve(back).name))) router.back()
+    if (back && ['discover', 'me', 'review'].includes(String(router.resolve(back).name))) router.back()
     else await router.replace('/')
   } catch (err) {
     const failure = asFailure(err)
@@ -85,10 +93,12 @@ async function remove(params?: Reason) {
     <PostCard :post="post" full @edit="edit" @remove="removing = true">
       <ImageViewer v-if="post.images.length" :images="post.images" :initial="Number(route.query.image)" />
     </PostCard>
+    <PostActions v-if="mod.admin" :post="post" detail @changed="flags" />
     <p v-if="post.status === 'locked'" class="notice">帖子已锁定，仍可阅读，暂时不能点赞、收藏或评论。</p>
     <CommentSection :post="post" @update="updatePost" />
     <DeleteDialog v-if="removing" title="删除帖子" :mine="post.is_author" :submit="remove" @close="dismiss">
       <p>确定删除《{{ post.title }}》吗？帖子将不再公开，删除后无法恢复。</p>
+      <p v-if="mod.admin">将处理该内容的全部待处理举报。</p>
     </DeleteDialog>
   </template>
   <StatePanel v-else-if="post || result.status === 'error' && result.error.code === 40401" title="帖子已删除或不存在">

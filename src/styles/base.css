@@ -83,7 +83,7 @@ dialog {
   box-shadow: 0 18px 62px #0e254a24;
   overscroll-behavior: contain;
 }
-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+dialog::backdrop { background: rgb(0 0 0 / 45%); overflow: hidden; overscroll-behavior: contain; }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
 .dialog-head h2 { font-size: 1.25rem; }
 dialog p { color: var(--secondary); }

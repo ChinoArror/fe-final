@@ -3,6 +3,7 @@ import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ChevronDown, ChevronUp, X } from '@lucide/vue'
 import { useSession } from '../stores/session'
+import { useModeration } from '../stores/moderation'
 import { asFailure } from '../api/client'
 import { createComment, deleteComment, lengthOf, likeComment,
   type CommentInput, type CommentRow, type Detail, type Reason } from '../api/forum'
@@ -16,6 +17,7 @@ import '../styles/comments.css'
 const props = defineProps<{ post: Detail }>()
 const emit = defineEmits<{ update: [changes: Partial<Pick<Detail, 'comment_count' | 'status'>>] }>()
 const session = useSession()
+const mod = useModeration()
 const { page, more, total, last, threads, busy, error, load, expand, collapse, removeReply } = useDiscussion(props.post.id)
 const restricted = computed(() => session.identity === 'banned' || props.post.status !== 'normal')
 const content = ref('')
@@ -193,6 +195,7 @@ async function remove(params?: Reason) {
     const result = await session.call(auth => deleteComment(row.id, params, auth), life.signal)
     if (version !== session.version) return
     emit('update', { comment_count: result.comment_count })
+    if (mod.admin) mod.changed([{ target_type: 'comment', target_id: row.id }])
     if (target.value && (target.value.row.id === row.id || root && target.value.thread.root.id === row.id)) invalidateTarget()
     if (published.value === row.id) published.value = undefined
     if (root) await load()
@@ -265,6 +268,7 @@ async function remove(params?: Reason) {
     </template>
     <DeleteDialog v-if="removing" title="删除评论" :mine="removing.row.is_author" :submit="remove" @close="removing = undefined">
       <p class="comment-excerpt">{{ removing.row.content }}</p>
+      <p v-if="mod.admin">将处理该内容的全部待处理举报。</p>
       <p>确定删除这条评论吗？<template v-if="removing.row.id === removing.thread.root.id">
         该楼下的 {{ removing.thread.count }} 条回复也会一起删除。</template>删除后无法恢复。</p>
     </DeleteDialog>

@@ -4,7 +4,8 @@ import { del, get, set, update } from 'idb-keyval'
 import { RequestFailure, type RequestOptions } from '../api/client'
 import type { User, Picture, PostInput } from '../api/forum'
 import { samples } from './catalog'
-import { personalRows, simulateComments, type LocalComment } from './comments'
+import { personalRows, simulateComments, seed as seedComments, type LocalComment } from './comments'
+import { adminRequest, finishReports, seedReports } from './moderation'
 import { communityRequest, notify, type Community } from './community'
 
 type LocalUser = User & { hash?: string, salt?: string }
@@ -13,7 +14,7 @@ type Entry = PostInput & {
   views: number, comments: number, likes: number, likedBy: number[], savedBy: number[],
   savedAt?: Record<number, number>
 }
-type Database = Community & { boards: typeof samples.boards, users: LocalUser[], posts: Entry[], discussion?: LocalComment[] }
+export type Database = Community & { boards: typeof samples.boards, users: LocalUser[], posts: Entry[], discussion?: LocalComment[] }
 const key = 'tenzor-preview-v2'
 const people = ['小林', '小夏', '青禾', '南风']
 
@@ -36,7 +37,9 @@ function seed(): Database {
       images: [[lake!, sunset!, ridge!, lake!], [ridge!, lake!], []][index]!, created_at: '周一 17:40',
       likedBy: [], savedBy: [] })
   }
-  return { boards: samples.boards, users, posts }
+  const db: Database = { boards: samples.boards, users, posts, discussion: seedComments(posts) }
+  seedReports(db)
+  return db
 }
 
 function fail(code: number, message: string): never {
@@ -117,13 +120,21 @@ export async function simulate(path: string, options: RequestOptions) {
         author: p.is_anonymous && path !== '/users/me/posts' ? { id: 0, nickname: '匿名用户 #' + (1845 + p.id) } :
           { id: author.id, nickname: author.nickname, avatar_url: author.avatar_url },
         favorited_at: uid && p.savedAt?.[uid] ? new Date(p.savedAt[uid]).toISOString() : undefined,
-        is_author: mine, permissions: { can_edit: mine && active, can_delete: (mine && active) || admin, can_report: !!me && !mine },
+        is_author: mine, permissions: { can_edit: mine && active, can_delete: (mine && active) || admin, can_report: !!me && !mine,
+          can_pin: admin, can_lock: admin, can_reveal: admin && p.is_anonymous },
         view_count: p.views, like_count: p.likes + p.likedBy.length, comment_count: p.comments,
         is_liked: !!uid && p.likedBy.includes(uid), favorite_count: p.savedBy.length,
         is_favorited: !!uid && p.savedBy.includes(uid),
       }
     }
     function respond() {
+      if (path.startsWith('/admin/') || path.endsWith('/flags')) {
+        if (!me) return fail(40102, '请先登录。')
+        if (!admin || !active) return fail(40302, '仅管理员可以使用。')
+        db.discussion ??= seedComments(db.posts)
+        if (!db.reports) seedReports(db)
+        return adminRequest(db, me, path, options, project, fail)
+      }
       if (path === '/reports' || path.startsWith('/notifications')) {
         if (!me) return fail(40102, '请先登录。')
         return communityRequest(db, me, path, options, fail)
@@ -232,6 +243,7 @@ export async function simulate(path: string, options: RequestOptions) {
           fail(40001, '请填写具体原因')
         }
         entry.status = 'deleted'
+        finishReports(db, 'post', entry.id, 'delete')
         if (admin && entry.owner !== me.id) notify(db, entry.owner, 'delete_post', '你的帖子已删除',
           entry.id, entry.title, undefined, undefined, false, String(query.reason_detail || query.reason_code))
         return null

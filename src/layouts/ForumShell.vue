@@ -7,6 +7,7 @@ import { lengthOf } from '../api/forum'
 import BaseDialog from '../components/BaseDialog.vue'
 import InboxDialog from '../components/InboxDialog.vue'
 import { useInbox } from '../stores/inbox'
+import { useModeration, queueLink, targetKey } from '../stores/moderation'
 import { identityLabels, useSession } from '../stores/session'
 import visitor from '../assets/tenzor.png'
 
@@ -15,6 +16,7 @@ const router = useRouter()
 const session = useSession()
 const panel = ref<'account' | null>(null)
 const inbox = useInbox()
+const mod = useModeration()
 const keyword = ref('')
 const searchError = ref(false)
 const avatarFailed = ref(false)
@@ -91,10 +93,13 @@ function openInbox() {
     <nav class="rail" aria-label="主要导航">
       <button :class="{ chosen: route.meta.section === 'discover' }"
         :aria-current="route.name === 'discover' ? 'page' : undefined" @click="navigate('/')"><House />发现</button>
-      <button :class="{ chosen: !!route.query.inbox }" aria-haspopup="dialog"
-        :aria-label="'消息，' + inbox.counts.total + ' 条未读'" @click="openInbox">
+      <button class="inbox-open" :class="{ chosen: !!route.query.inbox }" aria-haspopup="dialog"
+        :aria-label="'消息，' + inbox.counts.total + ' 条未读' + (mod.admin && mod.total != null ? '，' + mod.total + ' 条待办' : '')" @click="openInbox">
         <MessageSquareMore />消息
-        <span v-if="inbox.counts.total" class="badge">{{ inbox.counts.total > 99 ? '99+' : inbox.counts.total }}</span>
+        <span class="badge-group" v-if="inbox.counts.total || mod.total">
+          <span v-if="inbox.counts.total" class="badge">{{ inbox.counts.total > 99 ? '99+' : inbox.counts.total }}</span>
+          <span v-if="mod.total" class="badge todo" title="待处理举报">{{ mod.total > 99 ? '99+' : mod.total }}</span>
+        </span>
       </button>
       <button :class="{ chosen: route.meta.section === 'me' }" :aria-current="route.name === 'me' ? 'page' : undefined"
         @click="navigate('/me')"><UserRound />我的</button>
@@ -104,8 +109,19 @@ function openInbox() {
       <button class="desktop more" @click="account"><Menu />更多</button>
     </nav>
     <main id="content" tabindex="-1">
+      <div v-if="mod.admin && mod.outstanding.length" class="mod-checks" role="status">
+        <div v-for="item in mod.outstanding" :key="targetKey(item.target)">
+          {{ item.target.target_type === 'post' ? '帖子' : '评论' }} #{{ item.target.target_id }}
+          <template v-if="item.status === 'failed'">
+            操作已提交，待核对举报状态
+            <button class="text-link" @click="mod.verify([item.target])">重新核对</button>
+          </template>
+          <RouterLink v-else class="text-link" :to="queueLink(item.target)">仍有 {{ item.count }} 条待处理，查看举报</RouterLink>
+          <button class="text-link" @click="mod.dismiss(item.target)">关闭</button>
+        </div>
+      </div>
       <RouterView v-slot="{ Component }">
-        <component :is="Component" :key="route.path" />
+        <component :is="Component" :key="route.meta.section === 'admin' ? 'admin-' + session.version : route.path" />
       </RouterView>
     </main>
   </div>
@@ -115,7 +131,7 @@ function openInbox() {
       <strong>{{ session.name }} · {{ identityLabels[session.identity] }}</strong>
       <p v-if="preview">本地预览 · 示例数据</p>
       <p v-if="session.identity === 'banned'">账号已封禁，仍可浏览和搜索帖子。</p>
-      <button class="text-link" @click="panel = null; openInbox()">消息（{{ inbox.counts.total }} 条未读）</button>
+      <button class="text-link" @click="panel = null; openInbox()">消息（{{ inbox.counts.total }} 条未读{{ mod.total ? '，' + mod.total + ' 条待办' : '' }}）</button>
       <RouterLink class="text-link" to="/me" @click="panel = null">个人中心</RouterLink>
       <button class="secondary" @click="session.signOut"><LogOut :size="18" />退出登录</button>
     </div>

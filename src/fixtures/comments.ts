@@ -1,5 +1,6 @@
 import type { RequestOptions } from '../api/client'
 import { notify, type Community } from './community'
+import { finishReports } from './moderation'
 import type { CommentInput, User } from '../api/forum'
 
 interface Entry extends CommentInput {
@@ -15,7 +16,7 @@ type LocalData = Community & { posts: LocalPost[]; users: User[]; discussion?: E
 type Fail = (code: number, message: string) => never
 
 // Keep the existing preview database and its published totals on first use.
-function seed(posts: LocalPost[]) {
+export function seed(posts: LocalPost[]) {
   const rows: Entry[] = []
   const topics: Record<number, string[]> = {
     101: ['想参加，集合点在东门里面吗？', '记得提前看一下天气。', '我可以带一套急救包。'],
@@ -117,6 +118,9 @@ export function simulateComments(db: LocalData, me: User | undefined, kind: stri
     if (admin && !mine(target) && (!params.reason_code ||
       params.reason_code === 'other' && !String(params.reason_detail ?? '').trim())) fail(40001, '请填写删除原因。')
     db.discussion = rows.filter(r => r.id !== id && r.parent_id !== id)
+    for (const row of rows) {
+      if (row.id === id || row.parent_id === id) finishReports(db, 'comment', row.id, 'delete')
+    }
     const deleted_count = rows.length - db.discussion.length
     post.comments = Math.max(0, post.comments - deleted_count)
     if (admin && !mine(target)) notify(db, target.owner, 'delete_comment', '你的评论已删除', post.id,
