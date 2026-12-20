@@ -19,7 +19,8 @@
   --danger: #b42318;
   --success: #13704c;
   --radius: 12px;
-  --header: clamp(88px, 13.5vw - 44px, 150px);
+  --header: clamp(76px, 6.5vw, 88px);
+  --avatar-shadow: 0 0 0 1px #1522360d, 0 2px 6px #1428491c;
   --bottom: calc(56px + env(safe-area-inset-bottom));
   --ease-in: cubic-bezier(.4, 0, 1, 1);
   --ease-out: cubic-bezier(.16, 1, .3, 1);

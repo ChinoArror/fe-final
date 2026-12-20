@@ -114,6 +114,7 @@ function saved(board?: Board) {
         <button v-if="current && session.identity === 'admin'" class="icon-button" aria-label="删除当前板块"
           @click="open(current)"><Trash2 /></button>
       </div>
+      <p v-if="preview" class="preview-note">本地预览 · 帖子和账号只保存在当前浏览器，未连接论坛服务器</p>
       <div v-if="query" class="query">
         “{{ query }}”的搜索结果
         <RouterLink :to="{ name: 'discover', query: { board_id: selected || undefined } }">清空搜索</RouterLink>
@@ -139,7 +140,6 @@ function saved(board?: Board) {
         <PostCard v-for="post in visible.list" :key="post.id" :post="post" />
         <Pager v-if="page > 1 || visible.has_more" :page="page" :more="visible.has_more" @change="router.push(target(selected, $event))" />
       </template>
-      <p v-if="preview" class="preview-note">本地预览 · 示例内容</p>
     </div>
     <aside class="boards surface" aria-labelledby="board-title">
       <h2 id="board-title">板块列表</h2>

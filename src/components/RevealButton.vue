@@ -16,7 +16,7 @@ const session = useSession()
 const mod = useModeration()
 const route = useRoute()
 const key = computed(() => targetKey(props.target))
-const step = ref<'closed' | 'preview' | 'confirm' | 'waiting' | 'result' | 'error'>('closed')
+const step = ref<'closed' | 'confirm' | 'waiting' | 'result' | 'error'>('closed')
 const data = shallowRef<Awaited<ReturnType<typeof reveal>>>()
 const error = ref('')
 const failed = ref(false)
@@ -62,31 +62,32 @@ async function confirm() {
 </script>
 
 <template>
-  <button v-if="mod.admin && !mod.hidden.has(key)" class="text-link reveal" @click="step = 'preview'">
+  <button v-if="mod.admin && !mod.hidden.has(key)" class="text-link reveal" @click="step = 'confirm'">
     <Eye :size="17" />{{ unknown ? '核实评论作者（仅匿名可查）' : '查看匿名身份' }}
   </button>
-  <BaseDialog v-if="step !== 'closed' && mod.admin" title="查看匿名身份" persistent @close="clear">
-    <div class="stack">
-      <template v-if="step === 'preview' || step === 'confirm'">
-        <strong>{{ target.target_type === 'comment' ? '评论' : '帖子' }} #{{ target.target_id }}</strong>
-        <p class="report-excerpt">{{ excerpt || '暂无摘要' }}</p>
-        <p>{{ step === 'preview' ? '仅限审核需要，每次查看都会留下记录。' : '查看会留下审核记录，确定继续？' }}</p>
-      </template>
-      <p v-if="step === 'waiting'" role="status">正在查询…</p>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <template v-if="data">
-        <div class="person-name">
-          <img class="avatar" :src="!failed && data.user.avatar_url || visitor" alt="" @error="failed = true" />
-          <strong>{{ data.user.nickname }}</strong>
+  <Teleport to="body">
+    <BaseDialog v-if="step !== 'closed' && mod.admin" title="查看匿名身份" persistent @close="clear">
+      <div class="stack">
+        <template v-if="step === 'confirm'">
+          <strong>{{ target.target_type === 'comment' ? '评论' : '帖子' }} #{{ target.target_id }}</strong>
+          <p class="report-excerpt">{{ excerpt || '暂无摘要' }}</p>
+          <p>仅限审核时查看，每次查询都会留下审核记录。</p>
+        </template>
+        <p v-if="step === 'waiting'" role="status">正在查询…</p>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <template v-if="data">
+          <div class="person-name">
+            <img class="avatar" :src="!failed && data.user.avatar_url || visitor" alt="" @error="failed = true" />
+            <strong>{{ data.user.nickname }}</strong>
+          </div>
+          <p>学号 {{ data.user.student_no }}</p>
+          <small>查看时间 {{ dateLabel(data.revealed_at) }}</small>
+        </template>
+        <div class="actions">
+          <button class="secondary" @click="clear">{{ data || error ? '关闭' : '取消' }}</button>
+          <button v-if="step === 'confirm'" class="primary" @click="confirm">确认查看</button>
         </div>
-        <p>学号 {{ data.user.student_no }}</p>
-        <small>查看时间 {{ dateLabel(data.revealed_at) }}</small>
-      </template>
-      <div class="actions">
-        <button class="secondary" @click="clear">{{ data || error ? '关闭' : '取消' }}</button>
-        <button v-if="step === 'preview'" class="primary" @click="step = 'confirm'">下一步</button>
-        <button v-else-if="step === 'confirm'" class="primary" @click="confirm">确认查看</button>
       </div>
-    </div>
-  </BaseDialog>
+    </BaseDialog>
+  </Teleport>
 </template>

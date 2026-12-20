@@ -10,6 +10,7 @@ import ReportSummary from './ReportSummary.vue'
 import ReportCase from './ReportCase.vue'
 import StatePanel from './StatePanel.vue'
 import Pager from './Pager.vue'
+import MenuSelect from './MenuSelect.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -54,14 +55,10 @@ watch(result, async value => {
   <section aria-label="举报队列">
     <div class="mod-tools">
       <RouterLink class="text-link" to="/admin/posts"><ArrowLeft :size="17" />帖子审查</RouterLink>
-      <select aria-label="举报类型" :value="type || ''" @change="change({
-        target_type: ($event.target as HTMLSelectElement).value as ReportFilter['target_type'] || undefined, target_id: undefined })">
-        <option value="">全部内容</option><option value="post">帖子</option><option value="comment">评论</option>
-      </select>
-      <select aria-label="举报状态" :value="status"
-        @change="change({ status: ($event.target as HTMLSelectElement).value as ReportFilter['status'] })">
-        <option v-for="(label, key) in labels" :key="key" :value="key">{{ label }}</option>
-      </select>
+      <MenuSelect label="举报类型" :model-value="type || ''" :options="{ '': '全部内容', post: '帖子', comment: '评论' }"
+        @update:model-value="change({ target_type: ($event || undefined) as ReportFilter['target_type'], target_id: undefined })" />
+      <MenuSelect label="举报状态" :model-value="status" :options="labels"
+        @update:model-value="change({ status: $event as ReportFilter['status'] })" />
       <button class="text-link" @click="run(); mod.refresh(true)"><RefreshCw :size="16" />刷新</button>
     </div>
     <div class="mod-tools">

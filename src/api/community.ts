@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { request } from './client'
-import { read, pageOf, type Auth } from './forum'
+import { avatar, read, pageOf, type Auth } from './forum'
 import { preview } from '../app/catalog'
 
 export const reasons = { porn: '色情低俗', spam: '垃圾广告', abuse: '辱骂攻击', illegal: '违法犯罪',
@@ -24,7 +24,7 @@ export function category(raw: unknown): Category {
 }
 const notice = z.object({
   id, type: z.enum(['like', 'reply', 'system']), action: z.string(), title: z.string(),
-  actors: z.array(z.object({ nickname: z.string() })).nullish().transform(items => items?.slice(0, 2) ?? []),
+  actors: z.array(z.object({ nickname: z.string(), avatar_url: avatar })).nullish().transform(items => items?.slice(0, 2) ?? []),
   actor_count: count.nullish(), excerpt: z.string().nullish(), reason: z.string().nullish(),
   is_read: z.boolean(), created_at: z.string(),
   target: z.object({

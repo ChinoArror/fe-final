@@ -2,11 +2,11 @@
 
 [Apifox 全量索引](https://s.apifox.cn/ae32fc31-c9a6-40a7-97c5-b301c586ff00/llms.txt) · [错误反馈表](#错误反馈表) · [联调时优先验证](#联调时优先验证)
 
-2026-12-18 从索引逐份读取 **39 个 OpenAPI 3.0.1 操作**。编号链接到对应的 Apifox Markdown 原文。方法、路径、operationId 和错误示例按文档提取。界面处理及 CP 编号是本项目设计。未调用业务接口。
+2026-12-18 从索引逐份读取 **39 个 OpenAPI 3.0.1 操作**。编号链接到对应的 Apifox Markdown 原文。方法、路径、operationId 和错误示例按文档提取。界面处理及 CP 编号是本项目设计。
 
 ## 调用约定
 
-- **地址**　文档 `servers: []`，请求示例使用相对路径。由环境注入 `VITE_API_BASE_URL`，核实前缀和跨域后再联调。分享页、头像示例域名都不能作为推定的后端。
+- **地址**　使用 `VITE_API_BASE_URL=https://forum.tiaozhan.com`。2026-12-19 复查全部 39 份 Apifox 文档，`servers` 均为空，图片示例中出现该域名。实测根路径返回 404，但 [板块列表](https://forum.tiaozhan.com/boards) 和 [帖子列表](https://forum.tiaozhan.com/posts?page=1&page_size=1) 均返回 HTTP 200、`code=0`。前端按文档路径直接拼接，无需额外的 `/api` 前缀。
 - **身份**　登录、注册不带旧凭据。已登录时向受信 API 附 `Authorization: Bearer <token>`。公开读取可不带凭据，登录后需带以获得互动状态。文档多处 `security` 与文字相反，例如 A09 声明 bearerAuth 却明确允许游客，A33 的 security 为空。下表按业务描述、错误和 PDF 解释，实测为准。
 - **参数**　路径内 `{…}` 必填，Q 表示 query，其余非空输入为 JSON body，A15 除外。`?` 为可省略，`—` 表示除路径外无参数。分页为 `page` 从 1 开始、`page_size` 1–100 默认 20。每页读取 `list/page/page_size/total/has_more`，不拿示例里的 0 当默认值。
 - **返回**　HTTP 成功且 `code=0` 后消费 `data`，无载荷操作允许 null。错误提取 `code/message/data.errors[]`，只绑定当前表单已有字段。部分 400 示例复用了密码错误，未知字段放到表单摘要。下表错误为文档示例，仍需通用兜底。
@@ -115,7 +115,8 @@
 ### 原因与动作
 
 - `target_type` 只取 `post` 或 `comment`。原因按 `porn` 色情低俗、`spam` 垃圾广告、`abuse` 辱骂攻击、`illegal` 违法犯罪、`misinformation` 时政不实信息、`rights` 侵犯权益、`other` 其他映射。界面提交枚举值，保留用户填写的文字。
-- 作者自删省略原因。管理员单删 A17/A28 用 **query** 传原因，批删 A38 用 **body**。删除说明 ≤200 字。A17、A38 的 other 要求说明，A28 明示原因码必填，本方案为一致性也要求管理员选其他时填写说明。A32 举报说明可选。封禁使用独立 reason。
+- 作者自删省略原因。管理员单删 A17/A28 用 **query** 传原因，批删 A38 用 **body**。接口对 A17、A38 的 other 要求说明，A28 明示原因码必填。A32 用户举报说明可选。
+- 前端在管理操作中要求填写删除说明、封禁原因、解封说明和举报审核意见，去除首尾空白后不能为空，原始输入最多 200 字。空输入框可按右方向键或点按提示接受建议，确认后按原接口提交。置顶和锁定沿用原接口，不附加未定义字段。
 - 点赞、取消、收藏、取消均为设置目标状态的幂等操作。失败不可通过再发一次反向请求“回滚”。A37 的 `apply_to_target` 默认 false，本项目处理整个目标必须覆盖为 true。
 - 消息映射为 like → like_post / like_comment / favorite_post，reply → reply_post / reply_comment，system → delete_post / delete_comment / lock_post / pin_post / ban_user / unban_user。未定义举报通知类型，管理员待办单独由 A36 提供。
 
@@ -133,7 +134,7 @@
 
 ## 联调时优先验证
 
-以下是开发初期的核验任务。文档样例与真实服务可能有差异，未核实前保留防护。
+2026-12-19 用隔离 Chrome 从 `http://localhost:5173` 以游客身份读取 A09、A12。板块、帖子分页和按板块筛选均成功。A01 仅验证 OPTIONS 跨域预检，未提交凭据。以下其余路径仍需分别验证。
 
 1. **环境与授权**　CP01 先验证根地址、前缀、CORS 和无凭据 A09。再分别以游客、有效会话和已失效的自有会话核对 A09/A12/A16/A23/A25。记录公开读取遇到无效凭据时按游客返回还是 40102。只有明确拒绝、当前身份已清理、同一目标仍可公开访问时才无凭据重试一次，搜索、写入和超时不适用。
 2. **匿名作者**　A06 使用本人真实信息。A14、A16 成功示例中 is_anonymous 为 true 却带非零 author.id，与 UserBrief 的马甲说明冲突。核对 A13/A14 返回、A12/A16 在作者、第二账号、游客和管理员视角的结果。只记录身份字段是否合规。公开匿名数据违反契约时丢弃作者信息，使用匿名占位，报告服务端泄露风险。另验 A14 能否更改板块和匿名标记。

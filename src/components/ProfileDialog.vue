@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onScopeDispose, ref } from 'vue'
 import { Camera } from '@lucide/vue'
-import { lengthOf, updateProfile, type ProfileChange } from '../api/forum'
+import { lengthOf, updateProfile, uploadImage, type ProfileChange } from '../api/forum'
 import { asFailure } from '../api/client'
-import { useUploadQueue } from '../composables/useUploadQueue'
+import AvatarCrop from './AvatarCrop.vue'
+import { validImage } from '../composables/useUploadQueue'
 import { useForum } from '../stores/forum'
 import { useSession } from '../stores/session'
 import visitor from '../assets/tenzor.png'
@@ -26,23 +27,30 @@ const bioError = ref('')
 const error = ref('')
 const busy = ref(false)
 const controller = new AbortController()
-onScopeDispose(() => controller.abort())
-const { items, warning, add, remove, retry, blocked } = useUploadQueue('avatar')
-const image = computed(() => items[0])
+const crop = ref<File>()
+const image = ref<{ file: File; preview: string; url?: string }>()
+const warning = ref('')
+const progress = ref(0)
+onScopeDispose(() => {
+  controller.abort()
+  if (image.value) URL.revokeObjectURL(image.value.preview)
+})
 const changes = computed(() => {
   const data: ProfileChange = {}
   if (nickname.value.trim() !== original.nickname) data.nickname = nickname.value.trim()
   if (bio.value !== (original.bio ?? '')) data.bio = bio.value
-  const avatar = reset.value ? '' : image.value?.picture?.url
+  const avatar = reset.value ? '' : image.value?.url
   if (avatar !== undefined && avatar !== (original.avatar_url ?? '')) data.avatar_url = avatar
   return data
 })
-const changed = computed(() => Object.keys(changes.value).length > 0)
+const changed = computed(() => !!image.value || Object.keys(changes.value).length > 0)
 function canClose() {
-  return (!changed.value && !image.value) || window.confirm('放弃未保存的资料修改？')
+  return !changed.value || window.confirm('放弃未保存的资料修改？')
 }
 function clearImage(useDefault: boolean) {
-  if (image.value) remove(0)
+  if (image.value) URL.revokeObjectURL(image.value.preview)
+  image.value = undefined
+  progress.value = 0
   reset.value = useDefault
   warning.value = error.value = ''
 }
@@ -50,8 +58,17 @@ function select() {
   const file = picker.value?.files?.[0]
   if (!file || busy.value) return
   picker.value!.value = ''
+  if (!validImage(file)) {
+    warning.value = '请选择不超过 5 MB 的 JPG、PNG、GIF 或 WebP 图片。'
+    return
+  }
+  warning.value = ''
+  crop.value = file
+}
+function acceptCrop(file: File) {
   clearImage(false)
-  add([file])
+  image.value = { file, preview: URL.createObjectURL(file) }
+  crop.value = undefined
 }
 function validateName() {
   const n = lengthOf(nickname.value.trim())
@@ -61,13 +78,20 @@ function validateBio() {
   bioError.value = lengthOf(bio.value) > 50 ? '签名最多 50 字。' : ''
 }
 async function save() {
-  if (busy.value || blocked.value || !changed.value) return
+  if (busy.value || crop.value || !changed.value) return
   validateName()
   validateBio()
   error.value = ''
   if (!nameError.value && !bioError.value) {
     busy.value = true
     try {
+      const avatar = image.value
+      if (avatar && !avatar.url) {
+        progress.value = 0
+        const picture = await session.call(auth => uploadImage(avatar.file, n => { progress.value = n }, auth), controller.signal)
+        if (controller.signal.aborted || session.user?.id !== original.id) return
+        avatar.url = picture.url
+      }
       const user = await session.call(auth => updateProfile(changes.value, auth), controller.signal)
       if (controller.signal.aborted || user.id !== session.user?.id) return
       session.user = user
@@ -95,8 +119,7 @@ async function save() {
       <div class="avatar-controls">
         <input ref="picker" hidden type="file" accept="image/jpeg,image/png,image/webp,image/gif" @change="select" />
         <button type="button" class="avatar portrait" aria-label="上传新头像" :disabled="busy" @click="picker?.click()">
-          <img v-if="image" :key="image.key + '-' + image.attempt" :src="image.src" alt=""
-            @load="image.broken = false" @error="image.broken = true" />
+          <img v-if="image" :src="image.preview" alt="" />
           <img v-else :src="!reset && !failed && original.avatar_url || visitor" alt="" @error="failed = true" />
           <Camera :size="22" />
         </button>
@@ -106,12 +129,9 @@ async function save() {
       </div>
       <small aria-live="polite">
         <span v-if="warning" class="error">{{ warning }}</span>
-        <template v-else-if="image?.error || image?.broken">
-          <span class="error">{{ image.error || '头像无法显示。' }} 可撤销更换后单独保存文字。</span>
-          <button type="button" class="text-link" @click="retry(0)">重试</button>
-        </template>
-        <template v-else-if="image && !image.picture">上传中 {{ image.progress }}%</template>
-        <template v-else>支持 JPG、PNG、GIF、WebP，最多 5 MB。</template>
+        <template v-else-if="busy && image && !image.url">上传中 {{ progress }}%</template>
+        <template v-else-if="image && !image.url">保存资料时上传裁剪后的头像。</template>
+        <template v-else>支持 JPG、PNG、GIF、WebP，最多 5 MB。动图仅保留首帧。</template>
       </small>
       <label>昵称
         <input ref="nameField" v-model="nickname" autocomplete="nickname" :readonly="busy"
@@ -126,8 +146,9 @@ async function save() {
       <p v-if="error" role="alert" class="error">{{ error }}</p>
       <div class="actions">
         <button type="button" class="secondary" :disabled="busy" @click="dialog?.dismiss()">取消</button>
-        <button class="primary" :disabled="busy || blocked || !changed">{{ busy ? '保存中…' : '保存' }}</button>
+        <button class="primary" :disabled="busy || !changed">{{ busy ? '保存中…' : '保存' }}</button>
       </div>
     </form>
   </BaseDialog>
+  <AvatarCrop v-if="crop" :file="crop" @close="crop = undefined" @apply="acceptCrop" />
 </template>

@@ -56,12 +56,13 @@ main:focus { outline: none; }
 }
 .post-card h2 a:focus-visible, .review-row h2 a:focus-visible { border-radius: 2px; }
 input::placeholder, textarea::placeholder { color: var(--secondary); opacity: 1; }
-input:is([type=radio], [type=checkbox]):not(:checked) { outline: 1px solid var(--control); outline-offset: -1px; }
+input[type=radio]:not(:checked) { outline: 1px solid var(--control); outline-offset: -1px; }
 input:is([type=radio], [type=checkbox]):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 input[type=radio] { border-radius: 50%; }
 .surface { background: var(--surface); }
 .back { margin-bottom: 8px; }
 .avatar {
+  box-shadow: var(--avatar-shadow);
   display: inline-grid;
   place-items: center;
   flex: none;

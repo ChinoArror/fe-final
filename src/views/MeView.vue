@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TickBox from '../components/TickBox.vue'
 import { moveTab } from '../composables/useMotion'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -122,15 +123,18 @@ async function remove(params?: Reason) {
       <template v-else>
         <div class="record-tools">
           <small>共 {{ records.data.total }} 条</small>
-          <label v-if="tab === 'posts'"><input v-model="hideDeleted" type="checkbox" />只显示未删除帖子（本页）</label>
+          <label v-if="tab === 'posts'"><TickBox><input v-model="hideDeleted" type="checkbox" /></TickBox>只显示未删除帖子（本页）</label>
         </div>
         <template v-if="records.kind === 'comments'">
           <article v-for="row in records.data.list" :key="row.id" class="my-comment surface">
-            <small v-if="row.post.is_deleted">原帖已删除</small>
-            <RouterLink v-else class="text-link" :to="{ name: 'post', params: { id: row.post.id }, hash: '#comment-' + row.id }">
-              {{ row.post.title?.trim() ? '原帖：' + row.post.title : '查看原帖' }}
+            <template v-if="row.post.is_deleted">
+              <small>原帖已删除</small>
+              <p>{{ row.content }}</p>
+            </template>
+            <RouterLink v-else class="comment-link" :to="{ name: 'post', params: { id: row.post.id }, hash: '#comment-' + row.id }">
+              <span class="text-link">{{ row.post.title?.trim() ? '原帖：' + row.post.title : '查看原帖' }}</span>
+              <p>{{ row.content }}</p>
             </RouterLink>
-            <p>{{ row.content }}</p>
             <div class="record-tools">
               <small>{{ dateLabel(row.created_at) }}{{ row.is_anonymous ? ' · 匿名发布' : '' }} · {{ row.like_count }} 赞 · {{ row.reply_count }} 回复</small>
               <button v-if="forum.active && !denied.has('comment' + row.id)" class="error"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TickBox from '../components/TickBox.vue'
 import { moveTab } from '../composables/useMotion'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -14,6 +15,7 @@ import Pager from '../components/Pager.vue'
 import ReportQueue from '../components/ReportQueue.vue'
 import ReviewPosts from '../components/ReviewPosts.vue'
 import DecisionDialog from '../components/DecisionDialog.vue'
+import MenuSelect from '../components/MenuSelect.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -109,9 +111,8 @@ function go(n: number) {
               :aria-invalid="lengthOf(input.trim()) > 50" @input="!input && search()" />
             <button class="icon-button" aria-label="搜索用户"><Search /></button>
           </div>
-          <select v-model="status" aria-label="用户状态" @change="userPage = 1">
-            <option value="">全部状态</option><option value="normal">正常</option><option value="banned">已封禁</option>
-          </select>
+          <MenuSelect label="用户状态" :model-value="status" :options="{ '': '全部状态', normal: '正常', banned: '已封禁' }"
+            @update:model-value="status = $event as AdminUser['status'] | ''; userPage = 1" />
         </form>
         <p v-if="lengthOf(input.trim()) > 50" class="error" role="alert">关键词最多 50 字。</p>
         <ul v-if="users.status === 'success'" class="user-list">
@@ -134,7 +135,8 @@ function go(n: number) {
           </li>
         </ul>
         <DecisionDialog v-if="account" :title="account.status === 'normal' ? '封禁用户' : '解除封禁'"
-          :confirm="account.status === 'normal' ? '确认封禁' : '确认解封'" :required="account.status === 'normal'"
+          :confirm="account.status === 'normal' ? '确认封禁' : '确认解封'"
+          :suggestion="account.status === 'normal' ? '该账号违反社区规范，暂停发布和互动权限。' : '经复核，已解除限制，恢复发布和互动权限。'"
           :note="account.status === 'normal' ? '封禁原因' : '解封说明'" :danger="account.status === 'normal'"
           :submit="changeStatus" @close="account = undefined">
           <strong>{{ account.nickname }} · {{ account.student_no }}</strong>
@@ -143,11 +145,10 @@ function go(n: number) {
       </template>
       <template v-else>
         <div class="mod-tools">
-          <label><input type="checkbox" :checked="deleted" @change="filter(1, !deleted)" />包含已删除</label>
-          <label><input type="checkbox" :checked="anonymous" @change="filter(1, deleted, !anonymous)" />仅匿名</label>
-          <select aria-label="每页帖子数" :value="size" @change="filter(1, deleted, anonymous, false, Number(($event.target as HTMLSelectElement).value))">
-            <option v-for="n in [20, 50, 100]" :key="n" :value="n">每页 {{ n }} 篇</option>
-          </select>
+          <label><TickBox><input type="checkbox" :checked="deleted" @change="filter(1, !deleted)" /></TickBox>包含已删除</label>
+          <label><TickBox><input type="checkbox" :checked="anonymous" @change="filter(1, deleted, !anonymous)" /></TickBox>仅匿名</label>
+          <MenuSelect label="每页帖子数" :model-value="String(size)" :options="{ 20: '每页 20 篇', 50: '每页 50 篇', 100: '每页 100 篇' }"
+            @update:model-value="filter(1, deleted, anonymous, false, Number($event))" />
         </div>
         <ReviewPosts :scope-key="scope" :loaded="posts.status === 'success'" :rows="posts.status === 'success' ? posts.data.list : []" />
       </template>

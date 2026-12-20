@@ -117,6 +117,65 @@ export function useDiscussion(postId: number) {
     if (thread.next) thread.next = thread.count > thread.replies.length + thread.recent.length ? 1 : 0
   }
 
+  // A23 has no lookup by comment ID. Check inline rows first, then only
+  // threads with hidden replies. Don't switch pages until we have a match.
+  async function* locate(id: number, signal: AbortSignal) {
+    const pages = new Map([[page.value, threads.value]])
+    // Pause between batches on very long threads instead of fetching without limit.
+    const batchSize = 12
+    let requestsMade = 0
+    function show(n: number, rows: Thread[], thread: Thread) {
+      if (n !== page.value) {
+        reset()
+        expanded.clear()
+        page.value = n
+        more.value = n < last.value
+        threads.value = rows
+      }
+      if (thread.root.id !== id && !visibleReplies(thread).some(r => r.id === id)) thread.expanded = true
+      return true
+    }
+    for (let n = 1; n <= last.value; n++) {
+      let rows = pages.get(n)
+      if (!rows) {
+        if (requestsMade && requestsMade % batchSize === 0) yield
+        requestsMade++
+        const data = await session.call(auth => listComments(postId, n, auth), signal)
+        signal.throwIfAborted()
+        if (data.page !== n) throw new RequestFailure('invalidResponse')
+        rows = data.list.map(makeThread)
+        pages.set(n, rows)
+      }
+      const match = rows.find(t => t.root.id === id || t.replies.some(r => r.id === id) || t.recent.some(r => r.id === id))
+      if (match) return show(n, rows, match)
+    }
+    for (const [n, rows] of pages) {
+      for (const thread of rows) {
+        if (!thread.next) continue
+        let next = thread.next
+        let replies = thread.replies
+        while (next) {
+          if (requestsMade && requestsMade % batchSize === 0) yield
+          requestsMade++
+          const data = await session.call(auth => listReplies(thread.root.id, next, auth), signal)
+          signal.throwIfAborted()
+          if (data.page !== next || data.has_more && !data.list.length) throw new RequestFailure('invalidResponse')
+          replies = ordered([...data.list, ...replies])
+          next = data.has_more ? next + 1 : 0
+          if (!data.list.some(row => row.id === id)) continue
+          stop(thread)
+          thread.replies = replies
+          thread.next = next
+          thread.count = Math.max(data.total, replies.length)
+          thread.recent = thread.recent.filter(row => !replies.some(r => r.id === row.id))
+          thread.error = ''
+          return show(n, rows, thread)
+        }
+      }
+    }
+    return false
+  }
+
   let expanded = new Set<number>()
   async function load(n = page.value): Promise<void> {
     if (n !== page.value) expanded.clear()
@@ -147,5 +206,5 @@ export function useDiscussion(postId: number) {
   }
   watch(() => session.version, () => { void load() }, { flush: 'sync' })
   void load()
-  return { page, more, last, total, threads, busy, error, load, expand, collapse, removeReply }
+  return { page, more, last, total, threads, busy, error, load, locate, expand, collapse, removeReply }
 }

@@ -28,15 +28,17 @@ function examples(): Message[] {
     ['system', 'delete_comment', '你的评论已删除'],
     ['system', 'delete_post', '你的帖子已删除'],
     ['system', 'unban_user', '账号已解除封禁'],
-    ['system', 'ban_user', '账号曾被封禁'],
+    ['system', 'ban_user', '曾封禁你的账号'],
   ]
   return rows.map(([type, action, title, post_id, comment_id], i) => ({
     id: i + 1, owner: 1, type, action, title, is_read: i > 6,
     created_at: new Date(Date.UTC(2026, 11, 17, 18 - i)).toISOString(),
     actors: type === 'system' ? [] : i ? [{ nickname: '南风' }] : [{ nickname: '南风' }, { nickname: '青禾' }],
     actor_count: type === 'system' ? 0 : i ? 1 : 4,
-    excerpt: post_id === 102 ? '晚课结束后哪里还能自习？' : post_id === 103 ? '期末复习安排' : undefined,
-    reason: type === 'system' && i !== 5 ? '本地示例，便于检查通知展开与已读状态。' : undefined,
+    excerpt: ['晚课结束后哪里还能自习？', '我也试过按章节整理。', '傍晚在湖边看到了晚霞',
+      '图书馆二楼靠窗那排有插座。', '想知道你怎么安排复习时间。', '周末有人一起去秦岭徒步吗？',
+      '周末有人一起去秦岭徒步吗？', '已删除的评论', '已删除的帖子'][i],
+    reason: action.startsWith('delete_') || action === 'ban_user' ? '该内容违反社区规范。' : undefined,
     target: post_id ? { type: comment_id ? 'comment' : 'post', post_id, comment_id }
       : action.endsWith('_user') ? { type: 'account' } : null,
   }))
@@ -49,7 +51,8 @@ export function notify(db: Community, owner: number, action: string, title: stri
   const existing = type === 'like' && messages.find(m => m.owner === owner && m.action === action &&
     m.target?.post_id === post_id && m.target?.comment_id === comment_id && m.actorIds)
   const actorIds = actor ? [actor.id, ...(existing ? existing.actorIds ?? [] : []).filter(id => id !== actor.id)] : []
-  const actors = actor ? [{ nickname: anonymous ? '匿名用户' : actor.nickname }] : []
+  const actors: Notice['actors'] = actor ? [{ nickname: anonymous ? '匿名用户' : actor.nickname,
+    avatar_url: anonymous ? undefined : actor.avatar_url }] : []
   if (existing) {
     messages.splice(messages.indexOf(existing), 1)
     const previous = existing.actors.find((_, i) => existing.actorIds?.[i] !== actor?.id)

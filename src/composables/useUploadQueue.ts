@@ -18,7 +18,11 @@ type Item = {
 const formats: Record<string, string> = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
 }
-export function useUploadQueue(usage: 'post' | 'avatar' = 'post') {
+export function validImage(file: File) {
+  const type = formats[/\.(\w+)$/.exec(file.name)?.[1]?.toLowerCase() ?? '']
+  return !!type && type === file.type && file.size > 0 && file.size <= 5 * 1024 * 1024
+}
+export function useUploadQueue() {
   const session = useSession()
   const items = reactive<Item[]>([])
   const blocked = computed(() => items.some(i => !i.picture || i.broken))
@@ -27,7 +31,7 @@ export function useUploadQueue(usage: 'post' | 'avatar' = 'post') {
   let stopped = false
   let running = 0
   function pump() {
-    if (stopped || session.guest || usage === 'post' && session.identity === 'banned') return
+    if (stopped || session.guest || session.identity === 'banned') return
     for (const item of items) {
       if (running >= 3) break
       if (item.file && !item.controller && !item.picture && !item.error) void send(item, item.file)
@@ -57,8 +61,7 @@ export function useUploadQueue(usage: 'post' | 'avatar' = 'post') {
         items.push({ key: ++serial, src: file.url, picture: file, progress: 100 })
         continue
       }
-      const type = formats[/\.(\w+)$/.exec(file.name)?.[1]?.toLowerCase() ?? '']
-      if (!type || type !== file.type || !file.size || file.size > 5 * 1024 * 1024) {
+      if (!validImage(file)) {
         invalid.push(file.name)
         continue
       }

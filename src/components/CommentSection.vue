@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import TickBox from './TickBox.vue'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { ChevronDown, ChevronUp, X } from '@lucide/vue'
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, X } from '@lucide/vue'
 import { useSession } from '../stores/session'
 import { useModeration } from '../stores/moderation'
 import { asFailure } from '../api/client'
@@ -18,11 +19,31 @@ const props = defineProps<{ post: Detail }>()
 const emit = defineEmits<{ update: [changes: Partial<Pick<Detail, 'comment_count' | 'status'>>] }>()
 const session = useSession()
 const mod = useModeration()
-const { page, more, total, last, threads, busy, error, load, expand, collapse, removeReply } = useDiscussion(props.post.id)
+const { page, more, total, last, threads, busy, error, load, locate, expand, collapse, removeReply } = useDiscussion(props.post.id)
 const restricted = computed(() => session.identity === 'banned' || props.post.status !== 'normal')
 const content = ref('')
 const anonymous = ref(false)
 const editor = ref<HTMLTextAreaElement>()
+const measure = ref<HTMLElement>()
+const expanded = ref(false)
+const scrollable = ref(false)
+function fitEditor() {
+  const el = measure.value
+  if (!el || !editor.value) return
+  editor.value.style.height = el.offsetHeight + 'px'
+  scrollable.value = el.scrollHeight > el.clientHeight
+}
+watch(measure, (el, _, cleanup) => {
+  if (!el) return
+  const observer = new ResizeObserver(fitEditor)
+  observer.observe(el)
+  cleanup(() => observer.disconnect())
+}, { flush: 'post' })
+watch([content, expanded], fitEditor, { flush: 'post' })
+function toggleEditor() {
+  expanded.value = !expanded.value
+  editor.value?.focus({ preventScroll: true })
+}
 const writing = ref(false)
 const warning = ref('')
 const likes = ref(new Set<number>())
@@ -35,25 +56,72 @@ const stale = ref(false)
 const life = new AbortController()
 const route = useRoute()
 let located = ''
-watch([() => route.hash, busy, error, () => route.query.inbox], async ([hash, loading, failure, inbox]) => {
-  if (!/^#comment-\d+$/.test(hash)) { located = ''; return }
-  if (loading || failure || inbox || located === hash) return
-  await nextTick()
-  if (life.signal.aborted || route.hash !== hash) return
-  located = hash
+const finding = ref(false)
+let search: AbortController | undefined
+const continueLookup = ref<() => void>()
+const spotlight = ref<number>()
+let clearSpotlight: ReturnType<typeof setTimeout>
+function cancelLookup(event?: Event) {
+  if (event?.target instanceof Element && event.target.closest('.lookup-more')) return
+  search?.abort()
+  continueLookup.value = undefined
+  finding.value = false
+}
+watch([() => route.hash, busy, error, () => route.query.inbox], async ([hash, loading, failure, inbox], _, cleanup) => {
+  if (!/^#comment-\d+$/.test(hash) || inbox) { located = ''; return }
+  if (loading || failure || located === hash) return
   const id = Number(hash.slice(9))
-  if (document.getElementById('comment-' + id)) focusRow(id)
-  else {
-    document.getElementById('comments')?.focus()
-    session.message = '该评论不在当前页，可翻页或展开回复查看。'
+  if (!Number.isSafeInteger(id)) return
+  search = new AbortController()
+  const { signal } = search
+  cleanup(cancelLookup)
+  located = hash
+  const lookup = locate(id, signal)
+  async function find() {
+    if (signal.aborted) return
+    continueLookup.value = undefined
+    try {
+      if (!document.getElementById('comment-' + id)) {
+        finding.value = true
+        const step = await lookup.next()
+        if (signal.aborted) return
+        if (!step.done) {
+          continueLookup.value = find
+          await nextTick()
+          if (!signal.aborted) document.querySelector<HTMLElement>('.lookup-more')?.focus()
+          return
+        }
+        if (!step.value) {
+          document.getElementById('comments')?.focus()
+          session.message = '未找到这条评论，可能已被删除。'
+          return
+        }
+      }
+      finding.value = false
+      spotlight.value = undefined
+      await nextTick()
+      if (signal.aborted || route.hash !== hash) return
+      focusRow(id, 'center')
+      spotlight.value = id
+      clearTimeout(clearSpotlight)
+      clearSpotlight = setTimeout(() => { spotlight.value = undefined }, 1600)
+    } catch {
+      if (!signal.aborted) session.message = '未能定位这条评论，请稍后重试。'
+    } finally {
+      if (!signal.aborted) finding.value = false
+    }
   }
+  await find()
 }, { immediate: true, flush: 'post' })
 let timer: ReturnType<typeof setTimeout>
 onScopeDispose(() => {
   life.abort()
+  clearTimeout(clearSpotlight)
+  cancelLookup()
   clearTimeout(timer)
 })
 function reset() {
+  expanded.value = false
   target.value = undefined
   stale.value = false
   warning.value = ''
@@ -87,10 +155,10 @@ function validate() {
     lengthOf(content.value) > 500 ? '评论最多 500 字。' : ''
   return !warning.value
 }
-function focusRow(id: number) {
+function focusRow(id: number, block: ScrollLogicalPosition = 'nearest') {
   const el = document.getElementById('comment-' + id)
   el?.focus({ preventScroll: true })
-  el?.scrollIntoView({ block: 'nearest' })
+  el?.scrollIntoView({ block })
 }
 async function changePage(n: number, locate?: number) {
   if (writing.value || busy.value) return
@@ -213,7 +281,7 @@ async function remove(params?: Reason) {
 </script>
 
 <template>
-  <section id="comments" class="discussion" tabindex="-1" aria-labelledby="comments-title">
+  <section id="comments" class="discussion" tabindex="-1" @pointerdown.capture="cancelLookup" @keydown.capture="cancelLookup" aria-labelledby="comments-title">
     <h2 id="comments-title">全部评论 <span>{{ post.comment_count ?? '—' }}</span></h2>
     <p v-if="session.identity === 'banned'" class="hint">账号已封禁，仍可阅读评论。</p>
     <button v-if="session.guest && !restricted" class="guest-comment" @click="session.askLogin()">
@@ -224,12 +292,19 @@ async function remove(params?: Reason) {
         <span>回复 @{{ target.row.author.nickname }}</span>
         <button type="button" class="icon-button" :disabled="writing" aria-label="取消回复" @click="select()"><X /></button>
       </div>
-      <textarea ref="editor" v-model="content" rows="3" :readonly="writing || restricted"
-        :placeholder="target ? '写下你的回复…' : '写下你的评论…'" :aria-label="target ? '回复内容' : '评论内容'"
-        :aria-invalid="!!warning" :aria-describedby="warning ? 'comment-warning' : 'comment-size'"
-        @input="!stale && (warning = '')" @blur="content && validate()" />
+      <div class="comment-input" :class="{ expanded, scrollable }">
+        <span ref="measure" aria-hidden="true">{{ content }}&#8203;</span>
+        <textarea id="comment-body" ref="editor" v-model="content" rows="1" name="comment" :readonly="writing || restricted"
+          :placeholder="target ? '写下你的回复…' : '写下你的评论…'" :aria-label="target ? '回复内容' : '评论内容'"
+          :aria-invalid="!!warning" :aria-describedby="warning ? 'comment-warning' : 'comment-size'"
+          @input="!stale && (warning = '')" @blur="content && validate()" @keydown.esc="expanded && !$event.isComposing && toggleEditor()" />
+        <button type="button" class="icon-button resize-comment" aria-controls="comment-body"
+          :aria-expanded="expanded" :aria-label="expanded ? '收起输入框' : '展开输入框'" @click="toggleEditor">
+          <Minimize2 v-if="expanded" /><Maximize2 v-else />
+        </button>
+      </div>
       <div class="comment-tools">
-        <label><input v-model="anonymous" type="checkbox" role="switch" :disabled="writing || restricted" />匿名{{ target ? '回复' : '评论' }}</label>
+        <label><TickBox><input v-model="anonymous" type="checkbox" role="switch" :disabled="writing || restricted" /></TickBox>匿名{{ target ? '回复' : '评论' }}</label>
         <small id="comment-size" :class="{ error: lengthOf(content) > 500 }">{{ lengthOf(content) }}/500</small>
         <button class="primary" :disabled="writing || restricted || stale || busy || !!error">
           {{ writing ? '发布中…' : target ? '发布回复' : '发布评论' }}
@@ -239,6 +314,8 @@ async function remove(params?: Reason) {
       <p v-if="warning" id="comment-warning" class="error" role="alert">{{ warning }}</p>
     </form>
     <button v-if="published" class="text-link" @click="changePage(last, published)">查看刚发布的评论</button>
+    <p v-if="finding" role="status">正在定位评论…</p>
+    <button v-if="continueLookup" class="text-link lookup-more" @click="continueLookup">评论较多，继续查找</button>
     <StatePanel v-if="busy" kind="loading" title="正在加载评论…" />
     <StatePanel v-else-if="error" kind="error" title="评论加载失败" :detail="error">
       <button class="text-link" @click="load()">重新加载</button>
@@ -248,7 +325,7 @@ async function remove(params?: Reason) {
       <div v-for="thread in threads" :key="thread.root.id" class="comment-thread">
         <template v-for="row in [thread.root, ...visibleReplies(thread)]" :key="row.id">
           <CommentItem :row="row" :restricted="restricted" :writing="writing" :pending="likes.has(row.id)"
-            :fresh="fresh === row.id" :class="{ nested: row.id !== thread.root.id }"
+            :fresh="fresh === row.id" :class="{ nested: row.id !== thread.root.id, spotlight: spotlight === row.id }"
             @like="like(row)" @reply="select(thread, row)" @remove="removing = { thread, row }" />
         </template>
         <div v-if="thread.next || thread.replies.length > 3 || thread.recent.length" class="thread-tools nested">
@@ -260,7 +337,7 @@ async function remove(params?: Reason) {
           <button v-if="thread.expanded" class="text-link" @click="collapse(thread)"><ChevronUp :size="16" />收起回复</button>
           <small v-if="thread.error" class="error" role="alert">{{ thread.error }}</small>
         </div>
-        <CommentItem v-for="row in thread.recent" :key="row.id" class="nested" :row="row" :fresh="fresh === row.id"
+        <CommentItem v-for="row in thread.recent" :key="row.id" class="nested" :class="{ spotlight: spotlight === row.id }" :row="row" :fresh="fresh === row.id"
           :restricted="restricted" :writing="writing" :pending="likes.has(row.id)"
           @like="like(row)" @reply="select(thread, row)" @remove="removing = { thread, row }" />
       </div>

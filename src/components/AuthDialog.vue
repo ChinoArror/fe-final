@@ -13,6 +13,7 @@ const router = useRouter()
 const register = ref(false)
 const show = ref(false)
 const busy = ref(false)
+const host = location.host
 const fields = reactive({ student_no: '', password: '', confirm: '' })
 type Field = keyof typeof fields
 const errors = reactive({ student_no: '', password: '', confirm: '', form: '' })
@@ -62,7 +63,9 @@ async function submit() {
   } catch (error) {
     const failure = asFailure(error)
     if (failure.kind === 'cancelled') return
-    if (failure.code === 40101) errors.form = '学号或密码错误。'
+    if (failure.code === 40101) errors.form = preview
+      ? '本地账号或密码不匹配。请用注册时的浏览器和网址，远程账号需连接论坛服务器。'
+      : '学号或密码错误。'
     else if (failure.code === 40901) errors.student_no = '该学号已注册，请切换到登录。'
     else {
       errors.student_no = failure.fields.get('student_no') ?? ''
@@ -91,7 +94,7 @@ function close() {
   <BaseDialog :title="register ? '注册 Tenzor 账号' : '登录解锁更多功能'" @close="close">
     <form ref="form" :key="String(register)" class="stack auth-form" novalidate @submit.prevent="submit">
       <Send class="auth-plane" :size="44" aria-hidden="true" />
-      <p v-if="preview" class="hint">本地预览，数据保存在此浏览器。请使用虚构学号与测试密码。</p>
+      <p v-if="preview" class="hint">本地预览仅使用此浏览器在 {{ host }} 保存的账号。请使用虚构学号和测试密码。</p>
       <label>学号
         <input v-model="fields.student_no" name="student_no" inputmode="numeric" autocomplete="username"
           placeholder="请输入 11 位学号" :aria-invalid="!!errors.student_no" :aria-describedby="errors.student_no ? 'error-student_no' : undefined"
@@ -117,9 +120,10 @@ function close() {
       </label>
       <p v-if="errors.form" class="error" role="alert">{{ errors.form }}</p>
       <button class="primary" :disabled="busy">{{ busy ? '请稍候…' : register ? '注册' : '登录' }}</button>
-      <button type="button" class="text-link" :disabled="busy" @click="changeMode">
-        {{ register ? '已有账号，去登录' : '没有账号，去注册' }}
-      </button>
+      <div class="auth-switch">
+        {{ register ? '已有账号，' : '没有账号，' }}<button type="button" class="text-link" :disabled="busy"
+          @click="changeMode">{{ register ? '去登录' : '去注册' }}</button>
+      </div>
       <div v-if="preview" class="demo-logins">
         <button v-for="(label, i) in ['普通用户', '封禁用户', '管理员']" :key="label" type="button"
           :disabled="busy" @click="demo(i + 1)">{{ label }}</button>

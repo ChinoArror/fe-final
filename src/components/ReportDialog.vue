@@ -51,12 +51,12 @@ async function submit() {
           <input v-model="reason" type="radio" name="reason" :value="code" />{{ label }}
         </label>
       </fieldset>
-      <details>
+      <details class="report-note">
         <summary>补充说明（选填）</summary>
         <label><textarea v-model="note" rows="3" aria-label="举报说明" :readonly="busy || blocked"
           :aria-invalid="lengthOf(note) > 200" aria-describedby="report-count" placeholder="请描述具体情况" /></label>
+        <small id="report-count" :class="{ error: lengthOf(note) > 200 }">{{ lengthOf(note) }}/200</small>
       </details>
-      <small id="report-count" :class="{ error: lengthOf(note) > 200 }">{{ lengthOf(note) }}/200</small>
       <p v-if="error" role="alert" class="error">{{ error }}</p>
       <div class="actions">
         <button type="button" class="secondary" :disabled="busy" @click="dialog?.dismiss()">{{ blocked ? '关闭' : '取消' }}</button>

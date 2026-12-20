@@ -30,6 +30,8 @@ dialog { overflow-wrap: anywhere; }
 .password { position: relative; }
 .stack .password input:not([type=checkbox]) { padding-right: 48px; }
 .password button { position: absolute; top: 2px; right: 3px; color: var(--secondary); }
+.auth-switch { color: var(--secondary); text-align: center; }
+.auth-switch button { vertical-align: baseline; }
 .auth-plane { color: var(--accent); transform: rotate(16deg); justify-self: center; }
 .demo-logins { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--line); padding-top: 14px; }
 .demo-logins button { flex: 1; font-size: .875rem; padding-inline: 6px; white-space: nowrap; }
@@ -38,7 +40,14 @@ dialog { overflow-wrap: anywhere; }
 .board-row, .create-board, .pager { display: flex; align-items: center; }
 .board-row a { flex: 1; min-width: 0; }
 .board-row .icon-button { margin-right: 8px; }
-.board-row.chosen svg { color: inherit; }
+.board-row:is(.chosen, :hover, :focus-within) svg { color: inherit; }
+.board-row:focus-within { background: var(--selected); color: var(--accent-text); }
+.board-row .icon-button:is(:hover, :focus-visible) {
+  color: var(--danger);
+  background: #ffe7e5;
+  box-shadow: 0 1px 4px #9b20121a;
+  border-radius: 12px;
+}
 .create-board { margin: 12px 20px 0; color: var(--accent-text); font-weight: 600; }
 .pager { justify-content: center; gap: 20px; color: var(--secondary); }
 .pager button { width: 44px; height: 44px; border-radius: 50%; background: var(--selected); color: var(--accent-text); }

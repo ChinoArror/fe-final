@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TickBox from '../components/TickBox.vue'
 import { computed, nextTick, onScopeDispose, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, ImagePlus, Plus, Smile, Trash2, UserRound } from '@lucide/vue'
@@ -239,7 +240,7 @@ async function submit(confirmed = false) {
           <img v-else :src="!avatarFailed && session.user?.avatar_url || visitor" alt="" @error="avatarFailed = true" />
         </span>
         <strong>{{ anonymous ? '匿名用户' : session.name }}</strong>
-        <label><input v-model="anonymous" type="checkbox" role="switch" :disabled="cannotWrite" />匿名发布</label>
+        <label><TickBox><input v-model="anonymous" type="checkbox" role="switch" :disabled="cannotWrite" /></TickBox>匿名发布</label>
       </div>
       <small v-if="anonymous">公开显示匿名昵称，管理员审核时可查看账号。</small>
       <p v-if="errors.form" class="error" role="alert">{{ errors.form }}</p>

@@ -94,7 +94,8 @@ async function remove(reason?: Reason) {
       <p>将处理该内容的全部待处理举报。如果删除的是顶层评论，楼内回复也会一起删除。删除后无法恢复。</p>
     </DeleteDialog>
     <DecisionDialog v-else-if="mode" :title="mode === 'handled' ? '标记已处理' : '驳回举报'"
-      :confirm="mode === 'handled' ? '确认处理' : '确认驳回'" note="处理备注" :submit="resolve" @close="mode = undefined">
+      :confirm="mode === 'handled' ? '确认处理' : '确认驳回'" note="审核意见" :submit="resolve" @close="mode = undefined"
+      :suggestion="mode === 'handled' ? '已核实举报内容，并按社区规范处理。' : '经核查，现有信息不足以认定违规，驳回举报。'">
       <p>将处理该内容的全部待处理举报。同一目标的所有待办均会{{ mode === 'handled' ? '标记为已处理' : '被驳回' }}。</p>
     </DecisionDialog>
   </BaseDialog>

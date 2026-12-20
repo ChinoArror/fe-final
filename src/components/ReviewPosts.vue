@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TickBox from './TickBox.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Flag, ListChecks, LockKeyhole, Pin, Trash2, Unlock } from '@lucide/vue'
 import { batchPosts, type AdminPost, type BatchAction } from '../api/admin'
@@ -69,8 +70,8 @@ async function submit(reason?: Reason) {
       <ListChecks :size="18" />批量操作
     </button>
     <label v-else-if="!retry">
-      <input type="checkbox" :checked="all" :indeterminate="!!selected.length && !all"
-        @change="selected = all ? [] : available.slice(0, 100)" />全选本页
+      <TickBox><input type="checkbox" :checked="all" :indeterminate="!!selected.length && !all"
+        @change="selected = all ? [] : available.slice(0, 100)" /></TickBox>全选本页
     </label>
   </div>
   <div v-if="failures.length" class="batch-result" role="status">
@@ -80,8 +81,8 @@ async function submit(reason?: Reason) {
   </div>
   <article v-for="row in rows" :key="row.id" class="review-row">
     <label v-if="selecting && available.includes(row.id) && (!retry || failures.some(f => f.id === row.id))">
-      <input v-model="selected" type="checkbox" :value="row.id" :aria-label="'选择帖子 ' + row.title"
-        :disabled="!selected.includes(row.id) && selected.length >= 100" />
+      <TickBox><input v-model="selected" type="checkbox" :value="row.id" :aria-label="'选择帖子 ' + row.title"
+        :disabled="!selected.includes(row.id) && selected.length >= 100" /></TickBox>
     </label>
     <div>
       <div class="review-meta">
