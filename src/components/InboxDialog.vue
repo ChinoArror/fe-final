@@ -104,6 +104,17 @@ async function read(scope: 'all' | 'category' | Notice) {
     }
     const target = row && destination(row)
     if (!target || disposed) return
+    const t = row.target
+    if (t?.post_id && !t.comment_id && (row.type === 'reply' || row.action === 'like_comment' || t.type === 'comment')) {
+      inbox.pendingComment = {
+        postId: t.post_id,
+        excerpt: row.excerpt ?? undefined,
+        author: row.actors[0]?.nickname,
+        createdAt: row.created_at,
+      }
+    } else {
+      inbox.pendingComment = undefined
+    }
     await navigate(target)
   } catch (err) {
     if (active.value === key) warning.value = '标记已读失败，请重试。' + asFailure(err).message

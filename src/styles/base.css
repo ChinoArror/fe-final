@@ -21,6 +21,7 @@ button, select, a { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button, select { border: none; padding: 0; background: transparent; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; min-width: 44px; }
 button:disabled { cursor: not-allowed; color: var(--secondary); background: var(--soft); }
+.text-link:disabled, .icon-button:disabled { background: transparent; }
 svg { flex: none; }
 img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; text-underline-offset: .22em; }

@@ -4,12 +4,20 @@ import { useSession } from './session'
 import { asFailure } from '../api/client'
 import { markRead, unreadCounts, type MarkRead, type Category } from '../api/community'
 
+export type CommentHint = {
+  postId: number
+  excerpt?: string
+  author?: string
+  createdAt?: string
+}
+
 const empty = () => ({ total: 0, like: 0, reply: 0, system: 0 })
 export const useInbox = defineStore('inbox', () => {
   const session = useSession()
   const counts = ref(empty())
   const error = ref('')
   const marking = ref(false)
+  const pendingComment = ref<CommentHint>()
   let controller: AbortController | undefined
 
   async function refresh(force = false) {
@@ -51,6 +59,7 @@ export const useInbox = defineStore('inbox', () => {
     counts.value = empty()
     error.value = ''
     marking.value = false
+    pendingComment.value = undefined
     void refresh()
   }, { immediate: true, flush: 'sync' })
   const visible = () => { if (!document.hidden) void refresh() }
@@ -59,5 +68,5 @@ export const useInbox = defineStore('inbox', () => {
     controller?.abort()
     document.removeEventListener('visibilitychange', visible)
   })
-  return { counts, marking, error, refresh, mark }
+  return { counts, marking, error, pendingComment, refresh, mark }
 })

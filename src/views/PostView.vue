@@ -5,6 +5,7 @@ import { getPost, removePost, type Reason, type Detail } from '../api/forum'
 import { asFailure } from '../api/client'
 import { useSession } from '../stores/session'
 import { useForum } from '../stores/forum'
+import { useInbox } from '../stores/inbox'
 import { useLatestRequest } from '../composables/useLatestRequest'
 import BackLink from '../components/BackLink.vue'
 import DeleteDialog from '../components/DeleteDialog.vue'
@@ -18,6 +19,7 @@ import { postTarget, useModeration } from '../stores/moderation'
 const session = useSession()
 const mod = useModeration()
 const forum = useForum()
+const inbox = useInbox()
 const router = useRouter()
 const route = useRoute()
 const id = Number(route.params.id)
@@ -31,7 +33,9 @@ watch(result, async state => {
     post.value = state.data
     forum.sync(state.data)
     await nextTick()
-    if (route.hash === '#comments' && session.version === initialVersion) document.getElementById('comments')?.focus()
+    if (route.hash === '#comments' && session.version === initialVersion && inbox.pendingComment?.postId !== id) {
+      document.getElementById('comments')?.focus()
+    }
   } else if (state.status === 'error' && state.error.code === 40401) {
     post.value = undefined
     forum.invalidate()

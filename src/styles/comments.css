@@ -66,9 +66,9 @@
   text-align: start; scroll-margin-block: 12px;
 }
 .comment.spotlight {
-  background: #d9e7ff;
+  background: #c8dfff;
   border-radius: 10px;
-  box-shadow: 0 0 0 6px #d9e7ff;
+  box-shadow: 0 0 0 8px #c8dfff;
 }
 .comment header { min-height: 32px; gap: 4px 8px; }
 .comment time { color: var(--secondary); font-size: .8125rem; }
@@ -104,9 +104,9 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .comment.fresh { animation: rise 160ms var(--ease-out); }
-  .comment.spotlight { animation: comment-pulse 750ms ease-in-out 2 both; }
+  .comment.spotlight { animation: comment-pulse 680ms ease-in-out 200ms 3 both; }
   @keyframes comment-pulse {
-    0%, 100% { background-color: transparent; box-shadow: 0 0 0 6px transparent; }
-    28%, 48% { background-color: #d9e7ff; box-shadow: 0 0 0 6px #d9e7ff; }
+    0%, 100% { background-color: transparent; box-shadow: 0 0 0 8px transparent; }
+    30%, 52% { background-color: #c8dfff; box-shadow: 0 0 0 8px #c8dfff; }
   }
 }

@@ -4,6 +4,7 @@ import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ChevronDown, ChevronUp, Maximize2, Minimize2, X } from '@lucide/vue'
 import { useSession } from '../stores/session'
+import { useInbox } from '../stores/inbox'
 import { useModeration } from '../stores/moderation'
 import { asFailure } from '../api/client'
 import { createComment, deleteComment, lengthOf, likeComment,
@@ -18,8 +19,9 @@ import '../styles/comments.css'
 const props = defineProps<{ post: Detail }>()
 const emit = defineEmits<{ update: [changes: Partial<Pick<Detail, 'comment_count' | 'status'>>] }>()
 const session = useSession()
+const inbox = useInbox()
 const mod = useModeration()
-const { page, more, total, last, threads, busy, error, load, locate, expand, collapse, removeReply } = useDiscussion(props.post.id)
+const { page, more, total, last, threads, busy, error, load, locate, locateHint, expand, collapse, removeReply } = useDiscussion(props.post.id)
 const restricted = computed(() => session.identity === 'banned' || props.post.status !== 'normal')
 const content = ref('')
 const anonymous = ref(false)
@@ -56,6 +58,7 @@ const stale = ref(false)
 const life = new AbortController()
 const route = useRoute()
 let located = ''
+let consumedHint: typeof inbox.pendingComment
 const finding = ref(false)
 let search: AbortController | undefined
 const continueLookup = ref<() => void>()
@@ -67,51 +70,102 @@ function cancelLookup(event?: Event) {
   continueLookup.value = undefined
   finding.value = false
 }
-watch([() => route.hash, busy, error, () => route.query.inbox], async ([hash, loading, failure, inbox], _, cleanup) => {
-  if (!/^#comment-\d+$/.test(hash) || inbox) { located = ''; return }
-  if (loading || failure || located === hash) return
-  const id = Number(hash.slice(9))
-  if (!Number.isSafeInteger(id)) return
+async function revealComment(id: number, signal?: AbortSignal) {
+  spotlight.value = undefined
+  await nextTick()
+  if (signal?.aborted) return
+  focusRow(id, 'center', true)
+  spotlight.value = id
+  clearTimeout(clearSpotlight)
+  clearSpotlight = setTimeout(() => { spotlight.value = undefined }, 2350)
+}
+watch([() => route.hash, () => inbox.pendingComment, busy, error, () => route.query.inbox], async ([hash, hint, loading, failure, inboxOpen], _, cleanup) => {
+  if (inboxOpen) { located = ''; return }
+  const matchHash = /^#comment-\d+$/.test(hash)
+  const matchHint = !matchHash && hint?.postId === props.post.id && hint !== consumedHint ? hint : undefined
+  if (!matchHash && !matchHint) {
+    if (!matchHash) located = ''
+    return
+  }
+  if (loading || failure) return
+  if (matchHash && located === hash) return
   search = new AbortController()
   const { signal } = search
   cleanup(cancelLookup)
-  located = hash
-  const lookup = locate(id, signal)
-  async function find() {
+  if (matchHash) {
+    const id = Number(hash.slice(9))
+    if (!Number.isSafeInteger(id)) return
+    located = hash
+    const lookup = locate(id, signal)
+    async function findById() {
+      if (signal.aborted) return
+      continueLookup.value = undefined
+      try {
+        if (!document.getElementById('comment-' + id)) {
+          finding.value = true
+          const step = await lookup.next()
+          if (signal.aborted) return
+          if (!step.done) {
+            continueLookup.value = findById
+            await nextTick()
+            if (!signal.aborted) document.querySelector<HTMLElement>('.lookup-more')?.focus()
+            return
+          }
+          if (!step.value) {
+            document.getElementById('comments')?.focus()
+            session.message = '未找到这条评论，可能已被删除。'
+            return
+          }
+        }
+        finding.value = false
+        if (signal.aborted || route.hash !== hash) return
+        await revealComment(id, signal)
+      } catch {
+        if (!signal.aborted) session.message = '未能定位这条评论，请稍后重试。'
+      } finally {
+        if (!signal.aborted) finding.value = false
+      }
+    }
+    await findById()
+    return
+  }
+  if (!matchHint) return
+  consumedHint = matchHint
+  const lookup = locateHint(matchHint, signal)
+  async function findByHint() {
     if (signal.aborted) return
     continueLookup.value = undefined
+    let paused = false
     try {
-      if (!document.getElementById('comment-' + id)) {
-        finding.value = true
-        const step = await lookup.next()
-        if (signal.aborted) return
-        if (!step.done) {
-          continueLookup.value = find
-          await nextTick()
-          if (!signal.aborted) document.querySelector<HTMLElement>('.lookup-more')?.focus()
-          return
-        }
-        if (!step.value) {
-          document.getElementById('comments')?.focus()
-          session.message = '未找到这条评论，可能已被删除。'
-          return
-        }
+      finding.value = true
+      const step = await lookup.next()
+      if (signal.aborted) return
+      if (!step.done) {
+        paused = true
+        continueLookup.value = findByHint
+        await nextTick()
+        if (!signal.aborted) document.querySelector<HTMLElement>('.lookup-more')?.focus()
+        return
       }
       finding.value = false
-      spotlight.value = undefined
-      await nextTick()
-      if (signal.aborted || route.hash !== hash) return
-      focusRow(id, 'center')
-      spotlight.value = id
-      clearTimeout(clearSpotlight)
-      clearSpotlight = setTimeout(() => { spotlight.value = undefined }, 1600)
+      if (step.value > 0) {
+        await revealComment(step.value, signal)
+      } else {
+        const el = document.getElementById('comments')
+        el?.focus({ preventScroll: true })
+        const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        el?.scrollIntoView({ block: 'start', behavior })
+      }
     } catch {
       if (!signal.aborted) session.message = '未能定位这条评论，请稍后重试。'
     } finally {
-      if (!signal.aborted) finding.value = false
+      if (!signal.aborted && !paused) {
+        finding.value = false
+        if (inbox.pendingComment === matchHint) inbox.pendingComment = undefined
+      }
     }
   }
-  await find()
+  await findByHint()
 }, { immediate: true, flush: 'post' })
 let timer: ReturnType<typeof setTimeout>
 onScopeDispose(() => {
@@ -155,10 +209,12 @@ function validate() {
     lengthOf(content.value) > 500 ? '评论最多 500 字。' : ''
   return !warning.value
 }
-function focusRow(id: number, block: ScrollLogicalPosition = 'nearest') {
+function focusRow(id: number, block: ScrollLogicalPosition = 'nearest', smooth = false) {
   const el = document.getElementById('comment-' + id)
-  el?.focus({ preventScroll: true })
-  el?.scrollIntoView({ block })
+  if (!el) return
+  el.focus({ preventScroll: true })
+  const behavior: ScrollBehavior = smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto'
+  el.scrollIntoView({ block, behavior })
 }
 async function changePage(n: number, locate?: number) {
   if (writing.value || busy.value) return

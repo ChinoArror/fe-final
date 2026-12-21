@@ -24,7 +24,7 @@ const user = z.object({
   bio: z.string().nullish(), ban_reason: z.string().nullish(),
 })
 const login = z.object({ token: z.string().min(1), expires_in: z.number().positive(), user })
-const picture = z.object({ url: imageUrl, width: optionalNumber.optional(), height: optionalNumber.optional() })
+export const picture = z.object({ url: imageUrl, width: optionalNumber.optional(), height: optionalNumber.optional() })
 const permissions = z.object({
   can_edit: flag, can_delete: flag, can_report: flag, can_pin: flag, can_lock: flag, can_reveal: flag,
 }).nullish().transform(value => value ?? {

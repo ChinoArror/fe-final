@@ -106,6 +106,9 @@ dialog { overflow-wrap: anywhere; }
 /* Editor */
 .composer { width: min(100%, 720px); margin-inline: auto; }
 .composer .workspace { gap: 18px; }
+.composer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.leave-actions { margin-top: 20px; }
+.leave-actions .text-link { margin-right: auto; }
 .composer label > span { display: flex; justify-content: space-between; align-items: center; }
 .board-picker, .tools, .emoji, .author-preview, .author-preview label { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .board-picker { align-items: flex-end; }

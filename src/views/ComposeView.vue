@@ -3,7 +3,7 @@ import TickBox from '../components/TickBox.vue'
 import { computed, nextTick, onScopeDispose, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, ImagePlus, Plus, Smile, Trash2, UserRound } from '@lucide/vue'
-import { getPost, savePost, lengthOf, type PostInput } from '../api/forum'
+import { getPost, savePost, lengthOf, type Detail, type PostInput } from '../api/forum'
 import { asFailure } from '../api/client'
 import { useForum } from '../stores/forum'
 import { useSession } from '../stores/session'
@@ -41,6 +41,11 @@ const uncertain = ref(false)
 const checking = ref(false)
 const avatarFailed = ref(false)
 const publicDialog = ref<InstanceType<typeof BaseDialog>>()
+const leaveDialog = ref<InstanceType<typeof BaseDialog>>()
+const leaving = ref(false)
+const hasLocalDraft = ref(false)
+let originalPost: Detail | undefined
+let finishLeave: ((allow: boolean) => void) | undefined
 watch([() => forum.boards, board, () => forum.loading], () => {
   if (forum.boardsReady && !forum.loading && !forum.boardError && !forum.boards.some(b => b.id === board.value)) {
     board.value = 0
@@ -63,6 +68,8 @@ async function init() {
   loadError.value = ''
   if (!forum.loading) void forum.refreshBoards()
   try {
+    const memory = draft.saved?.user === owner && draft.saved?.post === id ? draft.saved : undefined
+    const local = !memory ? draft.loadLocal(owner, id) : undefined
     if (id) {
       const cached = forum.editing
       forum.editing = undefined
@@ -71,30 +78,88 @@ async function init() {
         loadError.value = '只有拥有编辑权限的作者可以修改这篇帖子。'
         return
       }
+      originalPost = post
       board.value = post.board.id
       originalAnonymous.value = anonymous.value = post.is_anonymous
       title.value = post.title
       content.value = post.content
-      if (draft.saved?.post !== id) add(post.images)
+      if (!memory && !local) add(post.images)
     }
     baseline.value = snapshot()
-    const saved = draft.saved
-    if (saved && saved.user === owner && saved.post === id) {
-      board.value = saved.board
-      title.value = saved.title
-      content.value = saved.content
-      anonymous.value = saved.anonymous
-      add(saved.images)
+    if (memory) {
+      board.value = memory.board
+      title.value = memory.title
+      content.value = memory.content
+      anonymous.value = memory.anonymous
+      add(memory.images)
       draft.saved = undefined
       recovered.value = true
       session.message = '已恢复未保存的内容，请核对后提交。'
+    } else if (local) {
+      board.value = local.board
+      title.value = local.title
+      content.value = local.content
+      anonymous.value = local.anonymous
+      add(local.images)
+      hasLocalDraft.value = true
+      baseline.value = snapshot()
+      session.message = '已载入本地草稿。'
     }
     ready.value = true
   } catch (err) { loadError.value = asFailure(err).message }
 }
 void init()
 
-function leave() {
+function clearLocalDraft() {
+  draft.clearLocal(owner, id)
+  hasLocalDraft.value = false
+  recovered.value = false
+  while (items.length) remove(items.length - 1)
+  if (id && originalPost) {
+    board.value = originalPost.board.id
+    anonymous.value = originalPost.is_anonymous
+    title.value = originalPost.title
+    content.value = originalPost.content
+    add(originalPost.images)
+  } else {
+    board.value = Number(route.query.board_id) || 0
+    anonymous.value = false
+    title.value = ''
+    content.value = ''
+  }
+  errors.board_id = errors.title = errors.content = errors.form = ''
+  baseline.value = snapshot()
+  session.message = '已清空本地草稿。'
+}
+
+function settleLeave(choice: 'stay' | 'discard' | 'save') {
+  const resolve = finishLeave
+  finishLeave = undefined
+  if (choice === 'save') {
+    const uploaded = items.filter(item => item.picture).map(item => ({ ...item.picture! }))
+    const ok = draft.saveLocal({
+      user: owner,
+      post: id,
+      title: title.value,
+      content: content.value,
+      board: board.value,
+      anonymous: anonymous.value,
+      images: uploaded,
+    })
+    if (ok) {
+      hasLocalDraft.value = true
+      session.message = uploaded.length < items.length
+        ? '草稿已保存到本地（未上传完成的图片未保存）。'
+        : '草稿已保存到本地。'
+    } else {
+      session.message = '本地存储不可用，未能保存草稿。'
+    }
+  }
+  leaving.value = false
+  resolve?.(choice !== 'stay')
+}
+
+function leave(): boolean | Promise<boolean> {
   if (done) return true
   if (session.guest) {
     if (session.loginOpen && dirty.value) {
@@ -104,8 +169,10 @@ function leave() {
     }
     return true
   }
-  if (submitting.value) return false
-  return !dirty.value || window.confirm('内容还没有保存，确定放弃修改吗？')
+  if (submitting.value || leaving.value) return false
+  if (!dirty.value) return true
+  leaving.value = true
+  return new Promise<boolean>(resolve => { finishLeave = resolve })
 }
 onBeforeRouteLeave(leave)
 onBeforeRouteUpdate((to, from) => to.path === from.path || leave())
@@ -114,6 +181,8 @@ function unload(event: BeforeUnloadEvent) {
 }
 window.addEventListener('beforeunload', unload)
 onScopeDispose(() => {
+  finishLeave?.(false)
+  finishLeave = undefined
   session.unsaved = false
   life.abort()
   window.removeEventListener('beforeunload', unload)
@@ -161,6 +230,8 @@ async function submit(confirmed = false) {
   try {
     const post = await session.call(auth => savePost(id, input, auth), life.signal)
     done = true
+    draft.clearLocal(owner, id)
+    hasLocalDraft.value = false
     forum.invalidate()
     session.message = id ? '修改已保存。' : '发布成功。'
     const back = history.state?.back
@@ -184,7 +255,10 @@ async function submit(confirmed = false) {
     <StatePanel v-if="loadError" kind="error" :title="loadError"><button class="primary" @click="init">重试</button></StatePanel>
     <StatePanel v-else-if="!ready" kind="loading" title="正在读取原帖…" />
     <form v-else ref="form" class="stack workspace surface" novalidate @submit.prevent="submit()">
-      <h1>{{ id ? '编辑帖子' : '发帖' }}</h1>
+      <div class="composer-head">
+        <h1>{{ id ? '编辑帖子' : '发帖' }}</h1>
+        <button v-if="hasLocalDraft" type="button" class="text-link" :disabled="cannotWrite" @click="clearLocalDraft">清空草稿</button>
+      </div>
       <p v-if="denied || !forum.active" class="error" role="alert">目前无法提交，请在离开前复制需要保留的内容。</p>
       <div class="board-picker">
         <div>板块
@@ -260,6 +334,15 @@ async function submit(confirmed = false) {
       <div class="actions">
         <button class="secondary" @click="publicDialog?.dismiss()">取消</button>
         <button class="primary" @click="submit(true)">确认公开</button>
+      </div>
+    </BaseDialog>
+    <BaseDialog v-if="leaving" ref="leaveDialog" title="保存草稿到本地？" persistent @close="settleLeave('stay')">
+      <p>当前内容尚未发布，离开前是否将草稿保存到本地？下次打开写稿页会自动载入。</p>
+      <small v-if="items.some(item => !item.picture)">未上传完成的图片不会保存到草稿。</small>
+      <div class="actions leave-actions">
+        <button type="button" class="text-link" @click="leaveDialog?.dismiss()">继续编辑</button>
+        <button type="button" class="secondary" @click="settleLeave('discard')">不保存</button>
+        <button type="button" class="primary" @click="settleLeave('save')">保存草稿</button>
       </div>
     </BaseDialog>
   </div>

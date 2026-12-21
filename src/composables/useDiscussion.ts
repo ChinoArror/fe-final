@@ -1,7 +1,42 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { listComments, listReplies, type CommentRow, type ThreadRow } from '../api/forum'
 import { asFailure, RequestFailure } from '../api/client'
+import type { CommentHint } from '../stores/inbox'
 import { useSession } from '../stores/session'
+
+function normalizeText(value?: string | null) {
+  return (value ?? '').replace(/\s+/g, ' ').trim()
+}
+export function scoreCommentHint(row: CommentRow, hint: CommentHint) {
+  const needle = normalizeText(hint.excerpt).replace(/(?:\.\.\.|…)+$/, '').trim()
+  const text = normalizeText(row.content)
+  let score = 0
+  let textMatched = false
+  if (needle && text) {
+    if (text === needle) {
+      score += 100
+      textMatched = true
+    } else if (needle.length >= 2 && (text.startsWith(needle) || needle.startsWith(text))) {
+      score += 75
+      textMatched = true
+    } else if (needle.length >= 6 && text.includes(needle)) {
+      score += 65
+      textMatched = true
+    }
+  }
+  const sameAuthor = !!hint.author && row.author.nickname === hint.author
+  if (sameAuthor) score += 20
+  const targetTime = hint.createdAt ? Date.parse(hint.createdAt) : Number.NaN
+  const rowTime = Date.parse(row.created_at)
+  const diff = Number.isFinite(targetTime) && Number.isFinite(rowTime)
+    ? Math.abs(rowTime - targetTime) : Number.POSITIVE_INFINITY
+  if (diff <= 5_000) score += 25
+  else if (diff <= 60_000) score += 15
+  else if (diff <= 300_000) score += 5
+  if (textMatched) return score
+  if (!needle && sameAuthor && diff <= 120_000) return score
+  return 0
+}
 
 function ordered(rows: CommentRow[]) {
   const unique = new Map(rows.map(row => [row.id, row]))
@@ -124,7 +159,7 @@ export function useDiscussion(postId: number) {
     // Pause between batches on very long threads instead of fetching without limit.
     const batchSize = 12
     let requestsMade = 0
-    function show(n: number, rows: Thread[], thread: Thread) {
+    function show(n: number, rows: Thread[], thread: Thread, matchId = id) {
       if (n !== page.value) {
         reset()
         expanded.clear()
@@ -132,7 +167,7 @@ export function useDiscussion(postId: number) {
         more.value = n < last.value
         threads.value = rows
       }
-      if (thread.root.id !== id && !visibleReplies(thread).some(r => r.id === id)) thread.expanded = true
+      if (thread.root.id !== matchId && !visibleReplies(thread).some(r => r.id === matchId)) thread.expanded = true
       return true
     }
     for (let n = 1; n <= last.value; n++) {
@@ -176,6 +211,77 @@ export function useDiscussion(postId: number) {
     return false
   }
 
+  async function* locateHint(hint: CommentHint, signal: AbortSignal) {
+    const pages = new Map([[page.value, threads.value]])
+    const batchSize = 12
+    let requestsMade = 0
+    function show(n: number, rows: Thread[], thread: Thread, matchId: number) {
+      if (n !== page.value) {
+        reset()
+        expanded.clear()
+        page.value = n
+        more.value = n < last.value
+        threads.value = rows
+      }
+      if (thread.root.id !== matchId && !visibleReplies(thread).some(r => r.id === matchId)) thread.expanded = true
+      return matchId
+    }
+    function bestIn(rows: Thread[]) {
+      let best: { thread: Thread; row: CommentRow; score: number } | undefined
+      for (const thread of rows) {
+        for (const row of [thread.root, ...thread.replies, ...thread.recent]) {
+          const score = scoreCommentHint(row, hint)
+          if (score > (best?.score ?? 0)) best = { thread, row, score }
+        }
+      }
+      return best
+    }
+    for (let n = 1; n <= last.value; n++) {
+      let rows = pages.get(n)
+      if (!rows) {
+        if (requestsMade && requestsMade % batchSize === 0) yield
+        requestsMade++
+        const data = await session.call(auth => listComments(postId, n, auth), signal)
+        signal.throwIfAborted()
+        if (data.page !== n) throw new RequestFailure('invalidResponse')
+        rows = data.list.map(makeThread)
+        pages.set(n, rows)
+      }
+      const match = bestIn(rows)
+      if (match) return show(n, rows, match.thread, match.row.id)
+    }
+    for (const [n, rows] of pages) {
+      for (const thread of rows) {
+        if (!thread.next) continue
+        let next = thread.next
+        let replies = thread.replies
+        while (next) {
+          if (requestsMade && requestsMade % batchSize === 0) yield
+          requestsMade++
+          const data = await session.call(auth => listReplies(thread.root.id, next, auth), signal)
+          signal.throwIfAborted()
+          if (data.page !== next || data.has_more && !data.list.length) throw new RequestFailure('invalidResponse')
+          replies = ordered([...data.list, ...replies])
+          next = data.has_more ? next + 1 : 0
+          let best: { row: CommentRow; score: number } | undefined
+          for (const row of data.list) {
+            const score = scoreCommentHint(row, hint)
+            if (score > (best?.score ?? 0)) best = { row, score }
+          }
+          if (!best) continue
+          stop(thread)
+          thread.replies = replies
+          thread.next = next
+          thread.count = Math.max(data.total, replies.length)
+          thread.recent = thread.recent.filter(row => !replies.some(r => r.id === row.id))
+          thread.error = ''
+          return show(n, rows, thread, best.row.id)
+        }
+      }
+    }
+    return 0
+  }
+
   let expanded = new Set<number>()
   async function load(n = page.value): Promise<void> {
     if (n !== page.value) expanded.clear()
@@ -206,5 +312,5 @@ export function useDiscussion(postId: number) {
   }
   watch(() => session.version, () => { void load() }, { flush: 'sync' })
   void load()
-  return { page, more, last, total, threads, busy, error, load, locate, expand, collapse, removeReply }
+  return { page, more, last, total, threads, busy, error, load, locate, locateHint, expand, collapse, removeReply }
 }
