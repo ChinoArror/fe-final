@@ -8,16 +8,23 @@
 
 ## 本地开发
 
-使用支持 Vite 8 的 Node.js 与 npm。按顺序执行以下命令。
+使用支持 Vite 8 的 Node.js 与 npm。克隆项目后安装依赖即可直接启动，无需手动配置 `.env` 文件：
 
 ```sh
 npm ci
-npm run dev
 ```
 
-日常启动用 `npm run dev`。仅在开发环境连接论坛时，在项目根目录的 `.env.development.local` 中设置 `VITE_API_BASE_URL=https://forum.tiaozhan.com` 和 `VITE_USE_FIXTURES=false`，每项一行。未配置后端时，开发环境默认显示带有“本地预览”提示的示例数据。`npm run dev:local` 强制使用本地模拟，忽略远程地址并关闭开发代理。
+支持三种启动模式（同时提供参数写法与快捷命令）：
 
-本地预览可直接选择普通用户、封禁用户或管理员。注册请用虚构的 11 位学号和测试密码。账号、帖子、互动和图片保存在浏览器同源 IndexedDB，登录状态随标签页保留。找回本地账号须使用注册时的浏览器、协议、主机和端口（`localhost` 和 `127.0.0.1` 不互通）。本地账号与远程账号相互独立。
+| 模式 | 说明 | 参数命令 | 快捷命令 |
+|---|---|---|---|
+| **电脑版（默认）** | 连接真实后端 `https://forum.tiaozhan.com`，默认桌面端展示 | `npm run dev` | `npm run dev` |
+| **手机版** | 连接真实后端 `https://forum.tiaozhan.com`，电脑端自动以 390×844 手机视口预览，同时开放局域网地址供真机访问 | `npm run dev -- --mode mobile` | `npm run dev:mobile` |
+| **本地测试版** | 使用内置隔离示例数据（IndexedDB），不连接真实后端 | `npm run dev -- --mode mock` | `npm run dev:local` |
+
+> 如需临时覆盖后端地址，可在 `.env.development.local` 中设置 `VITE_API_BASE_URL`。
+
+本地测试版可直接选择普通用户、封禁用户或管理员。注册请用虚构的 11 位学号和测试密码。账号、帖子、互动和图片保存在浏览器同源 IndexedDB，登录状态随标签页保留。找回本地账号须使用注册时的浏览器、协议、主机和端口（`localhost` 和 `127.0.0.1` 不互通）。本地账号与远程账号相互独立。
 
 | 路径 | 当前内容 |
 |---|---|
@@ -40,8 +47,9 @@ npm run dev
 复制 `.env.example` 为 `.env.local` 后按环境填写，修改后重启开发服务。客户端可见的 VITE 变量中不要写密钥。
 
 - `VITE_APP_BASE` 是站点部署路径，例如 `/`。正式托管应将前端深链回退至站点入口，并保留静态资源和接口自己的响应。
-- `VITE_API_BASE_URL` 是含前缀的服务地址，如同源的 `/api`。若开发环境需要代理，可将 `DEV_PROXY_ORIGIN` 设为后端源地址，代理保留请求前缀。生产构建需单独配置服务地址，默认不读取 `.env.development.local`。
-- `VITE_USE_FIXTURES=false` 关闭本地预览。生产构建不启用预览。配置 API 地址后，A01–A39 使用实际服务，写入及管理操作会产生真实效果，网络失败不会切换到样例。已验证游客读取板块和帖子，账号与写入操作待联调。
+- `VITE_API_BASE_URL` 默认为 `https://forum.tiaozhan.com`（开发、手机版与生产构建均直接生效），也可通过 `.env.local` 覆盖为自定义地址或同源前缀 `/api`。若开发环境需要代理，可将 `DEV_PROXY_ORIGIN` 设为后端源地址，代理保留请求前缀。
+- `VITE_USE_FIXTURES` 默认为 `false`（仅 `npm run dev:local` / `--mode mock` 启用本地模拟数据；生产构建不启用预览）。真实模式下网络失败不会回退到示例数据。
+- `VITE_VIEWPORT` 默认为 `desktop`，在 `--mode mobile` / `npm run dev:mobile` 下为 `mobile`（宽屏浏览器自动套用 390×844 手机视口预览，真机访问直接全屏）。
 
 本地发现页每页 5 条，评论、楼内回复和消息每页各 4 条，个人记录每页 20 条。评论总数包含回复，评论分页只统计顶层。预览上传使用本地数据 URL，受浏览器存储配额限制。
 
