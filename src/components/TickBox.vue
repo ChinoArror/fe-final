@@ -12,13 +12,15 @@ import { Check, Minus } from '@lucide/vue'
 
 <style>
 .tick-box {
-  position: relative;
   display: inline-grid;
+  width: 19px;
+  height: 19px;
   flex: none;
   place-items: center;
   color: white;
 }
 .tick-box input[type=checkbox] {
+  grid-area: 1 / 1;
   appearance: none;
   width: 19px;
   height: 19px;
@@ -31,7 +33,7 @@ import { Check, Minus } from '@lucide/vue'
 }
 .tick-box input:is(:checked, :indeterminate) { background: var(--accent); border-color: var(--accent); }
 .tick-box input:disabled { cursor: not-allowed; opacity: .6; }
-.tick-box svg { position: absolute; pointer-events: none; opacity: 0; color: white; }
+.tick-box svg { grid-area: 1 / 1; position: relative; width: 16px; height: 16px; pointer-events: none; opacity: 0; color: white; }
 .tick-box input:checked:not(:indeterminate) + svg,
 .tick-box input:indeterminate ~ .lucide-minus { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {

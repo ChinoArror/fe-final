@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Send, ArrowLeft } from '@lucide/vue'
+const missingPost = history.state?.missingPost === true
 </script>
 
 <template>
@@ -10,6 +11,7 @@ import { Send, ArrowLeft } from '@lucide/vue'
     </div>
     <div>
       <h1>404 <span lang="en">Not Found!</span></h1>
+      <p v-if="missingPost">帖子已删除或不存在</p>
       <RouterLink to="/"><ArrowLeft :size="18" />点击返回首页</RouterLink>
     </div>
   </main>

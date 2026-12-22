@@ -52,16 +52,18 @@ dialog { overflow-wrap: anywhere; }
 .pager { justify-content: center; gap: 20px; color: var(--secondary); }
 .pager button { width: 44px; height: 44px; border-radius: 50%; background: var(--selected); color: var(--accent-text); }
 .pager button:disabled { background: var(--surface); color: var(--control); }
-@media (min-width: 1380px) {
-  /* Use the same containing block and track widths as .frame, including the scrollbar gutter. */
-  .discover .pager button {
-    position: fixed; top: calc(50dvh + var(--header) / 2);
-    border: 5px solid transparent; background-clip: padding-box;
-    left: calc(50% - min(50%, 720px) + min(27.6085% - 62.565px, 335px) - 22px);
-  }
-  .discover .pager button:last-child {
-    left: calc(50% + min(50%, 720px) - min(42.3915% - 159.435px, 451px) - 22px);
-  }
+.feed-end { text-align: center; color: var(--secondary); font-size: .875rem; padding: 12px 0; }
+.discover .query {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 12px; padding: 16px 20px; border: 1px solid var(--line); background: white;
+}
+.query h2 { font-size: 1.25rem; margin-top: 3px; overflow-wrap: anywhere; }
+.query a { gap: 5px; font-size: .875rem; }
+.searching .post-card { background: white; border: 1px solid var(--line); }
+.searching .post-card .summary { color: var(--secondary); }
+@media (max-width: 699px) {
+  .discover .query { padding: 12px 14px; }
+  .query h2 { font-size: 1.0625rem; }
 }
 .stream-head .board-trigger { min-width: 0; margin-inline-start: auto; max-width: 55%; }
 .stream-head h1 { flex: none; }
@@ -109,7 +111,7 @@ dialog { overflow-wrap: anywhere; }
 .composer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .leave-actions { margin-top: 20px; }
 .leave-actions .text-link { margin-right: auto; }
-.composer label > span { display: flex; justify-content: space-between; align-items: center; }
+.composer .workspace > label > span { display: flex; justify-content: space-between; align-items: center; }
 .board-picker, .tools, .emoji, .author-preview, .author-preview label { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .board-picker { align-items: flex-end; }
 .board-picker > div { flex: 1; min-width: min(135px, 100%); font-weight: 600; color: var(--ink); }
@@ -126,18 +128,30 @@ dialog { overflow-wrap: anywhere; }
 .emoji { background: white; gap: 0; border-radius: 10px; }
 .emoji button { width: 44px; font-size: 1.375rem; }
 .uploads { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr)); gap: 12px; }
-.uploads > div { border-radius: 9px; background: white; overflow: hidden; }
-.uploads img { width: 100%; aspect-ratio: 4/3; object-fit: cover; }
+.uploads > div { min-width: 0; }
+.uploads img { display: block; border-radius: 9px; width: 100%; aspect-ratio: 4/3; object-fit: cover; }
 .uploads small { display: block; padding: 6px; }
-.uploads > div > div { display: flex; }
-.uploads button { flex: 1; }
+.uploads > div > div { display: flex; justify-content: space-around; margin-top: 4px; }
+.uploads > div > div button {
+  position: relative; isolation: isolate; width: 44px; min-width: 0; height: 44px; background: transparent;
+}
+.uploads > div > div button:disabled { color: #929dab; }
+.uploads > div > div button::before {
+  content: ""; position: absolute; z-index: -1; width: 34px; height: 34px;
+  border-radius: 50%; background: white; box-shadow: var(--button-shadow); opacity: 0;
+}
+.uploads button:enabled:is(:hover, :focus-visible)::before { opacity: 1; }
+.uploads button:last-child:enabled:is(:hover, :focus-visible) { color: var(--danger); }
+.uploads button:last-child::before { background: #ffe7e5; }
+@media (prefers-reduced-motion: no-preference) {
+  .uploads button::before { transition: opacity var(--short) ease; }
+}
 .uploads svg { width: 18px; }
 .author-preview { padding-top: 16px; border-top: 1px solid var(--line); }
 .author-preview label { display: flex; margin-left: auto; min-height: 44px; cursor: pointer; }
-.author-preview input { width: 20px; height: 20px; accent-color: var(--accent); }
 @media (hover: hover) {
   .post-card footer button:hover, .create-board:hover { color: var(--accent-text); }
-  .secondary:hover, .demo-logins button:hover, .uploads button:not(:disabled):hover { background: var(--selected); }
+  .secondary:hover, .demo-logins button:hover { background: var(--selected); }
 }
 @media (max-width: 699px) {
   .toast { bottom: calc(var(--bottom) + 12px); }

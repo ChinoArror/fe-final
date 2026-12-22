@@ -52,7 +52,14 @@ function filter(n = 1, include = deleted.value, anon = anonymous.value, replace 
     anonymous_only: anon ? 'true' : undefined, post_page: n > 1 ? n : undefined, size: limit === 20 ? undefined : limit } }
   void (replace ? router.replace(location) : router.push(location))
 }
+let typing: ReturnType<typeof setTimeout>
+watch([input, usersTab], ([value, active], _, cleanup) => {
+  if (!active || lengthOf(value.trim()) > 50 || value.trim() === keyword.value) return
+  typing = setTimeout(search, value.trim() ? 250 : 0)
+  cleanup(() => clearTimeout(typing))
+})
 function search() {
+  clearTimeout(typing)
   if (lengthOf(input.value.trim()) > 50) return
   if (keyword.value === input.value.trim() && userPage.value === 1) void loadUsers()
   keyword.value = input.value.trim()
@@ -108,7 +115,7 @@ function go(n: number) {
         <form class="mod-tools" role="search" aria-label="查找用户" @submit.prevent="search">
           <div class="user-search">
             <input v-model="input" type="search" aria-label="学号或昵称" placeholder="搜索学号或昵称"
-              :aria-invalid="lengthOf(input.trim()) > 50" @input="!input && search()" />
+              :aria-invalid="lengthOf(input.trim()) > 50" />
             <button class="icon-button" aria-label="搜索用户"><Search /></button>
           </div>
           <MenuSelect label="用户状态" :model-value="status" :options="{ '': '全部状态', normal: '正常', banned: '已封禁' }"

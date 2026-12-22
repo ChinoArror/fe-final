@@ -273,10 +273,10 @@ async function submit(confirmed = false) {
       </div>
       <label><span>标题 <small :class="{ error: lengthOf(title) > 30 }">{{ lengthOf(title) }}/30</small></span>
         <input v-model="title" name="title" :readonly="cannotWrite" placeholder="一句话概括你想分享的事"
-          :aria-invalid="!!errors.title" :aria-describedby="errors.title ? 'error-title' : undefined" @blur="validateField('title')" @input="errors.title = ''" @keydown.enter="!$event.isComposing && $event.preventDefault()" />
+          :aria-invalid="!!errors.title" :aria-describedby="errors.title ? 'error-title' : undefined" @blur="validateField('title')" @input="errors.title = ''" />
         <small v-if="errors.title" id="error-title" class="error" role="alert">{{ errors.title }}</small>
       </label>
-      <label><span>正文 <small :class="{ error: lengthOf(content) > 2000 }">{{ lengthOf(content) }}/2000</small></span>
+      <label><span>正文 <small>Shift+Enter 换行 · </small><small :class="{ error: lengthOf(content) > 2000 }">{{ lengthOf(content) }}/2000</small></span>
         <textarea ref="editor" v-model="content" name="content" rows="8" placeholder="写下你的想法…" :readonly="cannotWrite"
           :aria-invalid="!!errors.content" :aria-describedby="errors.content ? 'error-content' : undefined" @blur="validateField('content')" @input="errors.content = ''" />
         <small v-if="errors.content" id="error-content" class="error" role="alert">{{ errors.content }}</small>

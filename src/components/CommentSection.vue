@@ -366,6 +366,7 @@ async function remove(params?: Reason) {
           {{ writing ? '发布中…' : target ? '发布回复' : '发布评论' }}
         </button>
       </div>
+      <small class="comment-keys">Enter 发布，Shift+Enter 换行</small>
       <small v-if="anonymous">公开显示匿名昵称，管理员审核时可查看账号。</small>
       <p v-if="warning" id="comment-warning" class="error" role="alert">{{ warning }}</p>
     </form>

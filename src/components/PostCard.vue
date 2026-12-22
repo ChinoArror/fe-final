@@ -2,7 +2,7 @@
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import visitor from '../assets/tenzor.png'
 import { useRouter } from 'vue-router'
-import { Bookmark, Ellipsis, Eye, Flag, LockKeyhole, MessageSquare, ThumbsUp, UserRound } from '@lucide/vue'
+import { Bookmark, Ellipsis, Eye, Flag, LockKeyhole, MessageSquare, ThumbsUp, Trash2, UserRound } from '@lucide/vue'
 import { dateLabel, type Post } from '../api/forum'
 import { useSession } from '../stores/session'
 import { useForum } from '../stores/forum'
@@ -23,6 +23,7 @@ function closeReport() {
 }
 const reporting = ref(false)
 const failed = ref(false)
+const deleted = computed(() => props.post.status === 'deleted')
 const link = computed(() => ({ name: 'post', params: { id: props.post.id } }))
 const reactions = [
   { name: 'like', flag: 'is_liked', count: 'like_count', icon: ThumbsUp, label: '点赞' },
@@ -67,7 +68,7 @@ async function copy() {
 </script>
 
 <template>
-  <article class="post-card surface" :class="{ pinned: post.is_pinned }" :data-post="post.id">
+  <article class="post-card surface" :class="{ pinned: post.is_pinned && !deleted, deleted }" :data-post="post.id">
     <header class="post-head">
       <span class="avatar" :class="{ anonymous: post.is_anonymous }">
         <UserRound v-if="post.is_anonymous" :size="18" />
@@ -78,16 +79,24 @@ async function copy() {
         <small v-if="own && post.is_anonymous"> · 匿名发布</small>
         <span>{{ dateLabel(post.created_at) }}</span>
       </div>
-      <span v-if="post.is_pinned" class="flag"><Flag :size="15" />置顶</span>
+      <span v-if="!deleted && post.is_pinned" class="flag"><Flag :size="15" />置顶</span>
       <span v-if="post.status === 'locked'" class="flag locked"><LockKeyhole :size="15" />已锁定</span>
-      <button ref="more" class="icon-button more-post" aria-label="更多帖子操作" @click="menu = true"><Ellipsis /></button>
+      <span v-if="deleted" class="deleted-label"><Trash2 :size="15" />已删除</span>
+      <button v-else ref="more" class="icon-button more-post" aria-label="更多帖子操作" @click="menu = true"><Ellipsis /></button>
     </header>
-    <h1 v-if="full">{{ post.title }}</h1>
+    <h2 v-if="deleted">{{ post.title }}</h2>
+    <h1 v-else-if="full">{{ post.title }}</h1>
     <h2 v-else><RouterLink :to="link">{{ post.title }}</RouterLink></h2>
     <p :class="{ summary: !full }">{{ full ? post.content : post.summary ?? post.content }}</p>
     <slot v-if="full" />
-    <PostMedia v-else :images="post.images" :post-id="post.id" :total="post.image_count" />
-    <footer>
+    <PostMedia v-else-if="!deleted" :images="post.images" :post-id="post.id" :total="post.image_count" />
+    <footer v-if="deleted">
+      <span class="board-tag"># {{ post.board.name }}</span>
+      <span><Eye /><span class="sr-only">浏览</span>{{ post.view_count ?? '—' }}</span>
+      <span><MessageSquare /><span class="sr-only">评论</span>{{ post.comment_count ?? '—' }}</span>
+      <span><ThumbsUp /><span class="sr-only">点赞</span>{{ post.like_count ?? '—' }}</span>
+    </footer>
+    <footer v-else>
       <RouterLink class="board-tag" :to="{ name: 'discover', query: { board_id: post.board.id } }">
         # {{ post.board.name }}
       </RouterLink>

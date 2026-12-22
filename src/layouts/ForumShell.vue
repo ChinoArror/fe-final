@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { House, LogIn, LogOut, Menu, MessageSquareMore, Plus, Search, Send, ShieldCheck, UserRound } from '@lucide/vue'
+import { ChevronRight, House, LogIn, LogOut, Menu, MessageSquareMore, Plus, Send, ShieldCheck, UserRound } from '@lucide/vue'
 import { preview } from '../app/catalog'
-import { lengthOf } from '../api/forum'
+import PostSearch from '../components/PostSearch.vue'
 import BaseDialog from '../components/BaseDialog.vue'
 import InboxDialog from '../components/InboxDialog.vue'
 import { useInbox } from '../stores/inbox'
@@ -17,17 +17,10 @@ const session = useSession()
 const panel = ref<'account' | null>(null)
 const inbox = useInbox()
 const mod = useModeration()
-const keyword = ref('')
-const searchError = ref(false)
 const avatarFailed = ref(false)
 watch(() => session.user?.avatar_url, () => { avatarFailed.value = false })
-watch(() => route.query.keyword, value => {
-  keyword.value = typeof value === 'string' ? value : ''
-  searchError.value = false
-}, { immediate: true })
 watch([() => route.path, () => session.version], () => {
   panel.value = null
-  if (session.guest) keyword.value = ''
   avatarFailed.value = false
 })
 function account() {
@@ -37,13 +30,6 @@ function account() {
 function navigate(path: string) {
   if (session.guest) return session.askLogin(path)
   void router.push(path)
-}
-function search() {
-  if (session.guest) return session.askLogin()
-  const term = keyword.value.trim()
-  searchError.value = lengthOf(term) > 50
-  if (searchError.value) return
-  void router.push({ name: 'discover', query: { board_id: route.query.board_id, keyword: term || undefined } })
 }
 function openInbox() {
   const to = { path: route.path, query: { ...route.query, inbox: 'like' }, hash: route.hash }
@@ -59,14 +45,7 @@ function openInbox() {
       <RouterLink class="brand" to="/" aria-label="Tenzor Forum 首页">
         <Send :stroke-width="2.4" /><span>Tenzor Forum</span>
       </RouterLink>
-      <form class="search" role="search" @submit.prevent="search">
-        <button class="icon-button" aria-label="搜索"><Search /></button>
-        <input v-model="keyword" type="search" aria-label="搜索帖子" :aria-invalid="searchError"
-          :aria-describedby="searchError ? 'error-search' : undefined"
-          :placeholder="session.guest ? '登录探索更多内容' : '搜索帖子或关键词…'"
-          :readonly="session.guest" @input="searchError = false" @click="session.guest && session.askLogin()" />
-        <span v-if="searchError" id="error-search" class="error search-error" role="alert">关键词最多 50 字。</span>
-      </form>
+      <PostSearch />
       <div class="accounts">
         <button class="primary publish" :class="{ muted: session.guest }"
           @click="navigate(router.resolve({ name: 'new', query: { board_id: route.query.board_id } }).fullPath)">
@@ -127,13 +106,20 @@ function openInbox() {
   </div>
   <InboxDialog v-if="route.query.inbox && !session.guest" />
   <BaseDialog v-else-if="panel" title="我的账户" @close="panel = null">
-    <div class="stack">
-      <strong>{{ session.name }} · {{ identityLabels[session.identity] }}</strong>
-      <p v-if="preview">本地预览 · 示例数据</p>
+    <div class="account-menu">
+      <div class="account-summary">
+        <img class="avatar" :src="!avatarFailed && session.user?.avatar_url || visitor" alt="" @error="avatarFailed = true" />
+        <div><strong>{{ session.name }}</strong><small>{{ identityLabels[session.identity] }}</small></div>
+      </div>
+      <small v-if="preview">本地预览 · 示例数据</small>
       <p v-if="session.identity === 'banned'">账号已封禁，仍可浏览和搜索帖子。</p>
-      <button class="text-link" @click="panel = null; openInbox()">消息（{{ inbox.counts.total }} 条未读{{ mod.total ? '，' + mod.total + ' 条待办' : '' }}）</button>
-      <RouterLink class="text-link" to="/me" @click="panel = null">个人中心</RouterLink>
-      <button class="secondary" @click="session.signOut"><LogOut :size="18" />退出登录</button>
+      <button @click="panel = null; openInbox()">
+        <MessageSquareMore />消息
+        <small>{{ inbox.counts.total }} 条未读{{ mod.total ? ' · ' + mod.total + ' 条待办' : '' }}</small><ChevronRight />
+      </button>
+      <RouterLink to="/me" @click="panel = null"><UserRound />个人中心<ChevronRight /></RouterLink>
+      <RouterLink v-if="mod.admin" to="/admin/users" @click="panel = null"><ShieldCheck />管理中心<ChevronRight /></RouterLink>
+      <button class="account-exit" @click="session.signOut"><LogOut />退出登录</button>
     </div>
   </BaseDialog>
 </template>

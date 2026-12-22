@@ -123,7 +123,7 @@ async function remove(params?: Reason) {
       <template v-else>
         <div class="record-tools">
           <small>共 {{ records.data.total }} 条</small>
-          <label v-if="tab === 'posts'"><TickBox><input v-model="hideDeleted" type="checkbox" /></TickBox>只显示未删除帖子（本页）</label>
+          <label v-if="tab === 'posts'"><TickBox><input v-model="hideDeleted" type="checkbox" /></TickBox>只显示未删除帖子</label>
         </div>
         <template v-if="records.kind === 'comments'">
           <article v-for="row in records.data.list" :key="row.id" class="my-comment surface">
@@ -145,12 +145,11 @@ async function remove(params?: Reason) {
           </article>
         </template>
         <template v-else>
-          <StatePanel v-if="!visible.length" title="本页没有未删除的帖子" detail="可翻页或关闭上方筛选。" />
+          <StatePanel v-if="!visible.length" title="没有可显示的帖子" detail="可翻页或关闭上方筛选。" />
           <section v-for="post in visible" :key="post.id" class="personal-record">
-            <div v-if="post.status === 'deleted'" class="row"><strong>{{ post.title }}</strong><span>已删除</span></div>
-            <template v-else>
-              <PostCard :post="post" :own="tab === 'posts'" :collection="tab === 'favorites'"
-                @unsaved="tab === 'favorites' && run()" />
+            <PostCard :post="post" :own="tab === 'posts'" :collection="tab === 'favorites'"
+              @unsaved="tab === 'favorites' && run()" />
+            <template v-if="post.status !== 'deleted'">
               <div v-if="tab === 'posts' && forum.active" class="record-actions surface">
                 <RouterLink class="text-link" :to="{ name: 'edit', params: { id: post.id } }"><Pencil :size="16" />编辑</RouterLink>
                 <button v-if="!denied.has('post' + post.id)" class="error"

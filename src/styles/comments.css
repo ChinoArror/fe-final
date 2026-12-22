@@ -52,6 +52,10 @@
 .replying span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .replying .icon-button svg { width: 16px; height: 16px; }
 .replying .icon-button:hover { background: #104f8a12; }
+.comment-keys { display: none; }
+@media (hover: hover) {
+  .comment-editor:focus-within .comment-keys { display: block; }
+}
 .comment-tools { margin-top: 8px; }
 .comment-tools label {
   min-height: 44px; display: inline-flex; align-items: center; gap: 6px;

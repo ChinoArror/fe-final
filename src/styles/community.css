@@ -53,7 +53,7 @@ dialog.inbox[open] {
   --divider: #e2e5ea;
 }
 dialog.inbox::backdrop { background: rgb(0 0 0 / 48%); }
-.inbox .dialog-head { position: absolute; top: 3px; right: 30px; z-index: 1; margin: 0; }
+.inbox .dialog-head { position: absolute; top: 10px; right: 20px; z-index: 1; margin: 0; }
 .inbox .dialog-head button:focus-visible { outline-offset: -4px; }
 .inbox .dialog-head h2 { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 .inbox-body { display: grid; grid-template-columns: 20.6% minmax(0, 1fr); height: 100%; }
@@ -85,10 +85,16 @@ dialog.inbox::backdrop { background: rgb(0 0 0 / 48%); }
   gap: 16px;
   align-items: center;
   justify-content: flex-end;
-  padding: 3px 88px 3px 8px;
+  padding: 10px 80px 10px 8px;
   font-size: .875rem;
   border-bottom: 1px solid var(--divider);
 }
+.inbox-content > header button, .inbox .dialog-head .icon-button {
+  border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--button-shadow);
+  min-height: 44px; padding: 0 14px;
+}
+.inbox .dialog-head .icon-button { width: 44px; height: 44px; min-width: 44px; padding: 0; }
+.inbox-content > header button:enabled:hover { text-decoration: none; background: var(--surface); }
 .inbox-content > p { font-size: .875rem; margin: 8px 16px; }
 .inbox-list { overflow: auto; overscroll-behavior: contain; flex: 1; padding-bottom: 38px; }
 .inbox-list :focus-visible, .inbox-body nav :focus-visible { outline-offset: -3px; }
@@ -171,7 +177,7 @@ dialog.inbox::backdrop { background: rgb(0 0 0 / 48%); }
   .inbox-body nav button > svg { width: 23px; height: 23px; }
   .inbox-body nav .badge-group { top: 0; right: 1px; }
   .inbox-body nav .badge { font-size: .68rem; line-height: 17px; min-width: 17px; padding-inline: 3px; }
-  .inbox-content > header { padding: 0 16px; gap: 18px; font-size: .8125rem; }
+  .inbox-content > header { padding: 6px 12px 10px; gap: 10px; font-size: .8125rem; }
   .message-row { --face: 38px; --indent: 15px; --space: 10px; font-size: .9375rem; }
   .message-row > button { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; padding-block: 17px; min-height: 84px; }
   .message-row > button.unread::before { top: 32px; width: 6px; height: 6px; }
@@ -224,7 +230,18 @@ dialog.inbox::backdrop { background: rgb(0 0 0 / 48%); }
 .person-name { margin: 12px 0 5px; }
 .person-name h1 { font-size: 1.375rem; }
 .person p { white-space: pre-wrap; }
-.person .tabs { margin-top: 12px; }
+.person .tabs { margin: 12px 12px 0; border-bottom: none; }
+.personal-record:has(.record-actions) { border-radius: var(--radius); box-shadow: var(--panel-shadow); }
+.personal-record:has(.record-actions) .post-card { border-radius: var(--radius) var(--radius) 0 0; box-shadow: none; }
+.personal-record .record-actions { border-radius: 0 0 var(--radius) var(--radius); }
+.post-card.deleted { background: #edf2f9; }
+.deleted-label {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px;
+  font-size: .75rem; color: var(--danger); border: 1px solid #e9a7a1; background: #fff4f3;
+}
+.post-card.deleted .summary, .post-card.deleted footer { color: var(--secondary); }
+.post-card.deleted .board-tag { min-height: 30px; background: #dfe7f2; border-radius: 7px; padding: 0 9px; }
+.post-card.deleted footer { margin-top: 14px; padding-bottom: 4px; }
 .avatar-controls .portrait { position: relative; }
 .avatar-controls .portrait svg {
   position: absolute;

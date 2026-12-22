@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { formKeys } from './app/formKeys'
 import App from './App.vue'
 import { router } from './app/router'
 import { catalog, preview } from './app/catalog'
@@ -60,6 +61,7 @@ async function start() {
   if (import.meta.env.DEV && preview) {
     Object.assign(catalog, (await import('./fixtures/catalog')).samples)
   }
+  document.addEventListener('keydown', formKeys)
   createApp(App).use(createPinia()).use(router).mount('#app')
 }
 

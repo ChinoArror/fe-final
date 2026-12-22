@@ -19,7 +19,6 @@ npm ci
 | 模式 | 说明 | 参数命令 | 快捷命令 |
 |---|---|---|---|
 | **电脑版（默认）** | 连接真实后端 `https://forum.tiaozhan.com`，默认桌面端展示 | `npm run dev` | `npm run dev` |
-| **手机版** | 连接真实后端 `https://forum.tiaozhan.com`，电脑端自动以 390×844 手机视口预览，同时开放局域网地址供真机访问 | `npm run dev -- --mode mobile` | `npm run dev:mobile` |
 | **本地测试版** | 使用内置隔离示例数据（IndexedDB），不连接真实后端 | `npm run dev -- --mode mock` | `npm run dev:local` |
 
 > 如需临时覆盖后端地址，可在 `.env.development.local` 中设置 `VITE_API_BASE_URL`。

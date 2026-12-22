@@ -29,16 +29,18 @@ const removing = ref(false)
 const { result, run } = useLatestRequest(signal =>
   session.call(auth => getPost(id, auth), signal), () => session.version)
 watch(result, async state => {
-  if (state.status === 'success') {
+  if ((state.status === 'error' && (state.error.code === 40401 || state.error.status === 404)) ||
+      (state.status === 'success' && state.data.status === 'deleted')) {
+    post.value = undefined
+    forum.invalidate()
+    await router.replace({ path: '/404', state: { missingPost: true } })
+  } else if (state.status === 'success') {
     post.value = state.data
     forum.sync(state.data)
     await nextTick()
     if (route.hash === '#comments' && session.version === initialVersion && inbox.pendingComment?.postId !== id) {
       document.getElementById('comments')?.focus()
     }
-  } else if (state.status === 'error' && state.error.code === 40401) {
-    post.value = undefined
-    forum.invalidate()
   }
 })
 function dismiss() { removing.value = false }
@@ -105,9 +107,6 @@ async function remove(params?: Reason) {
       <p v-if="mod.admin">将处理该内容的全部待处理举报。</p>
     </DeleteDialog>
   </template>
-  <StatePanel v-else-if="post || result.status === 'error' && result.error.code === 40401" title="帖子已删除或不存在">
-    <RouterLink class="text-link" to="/">返回发现</RouterLink>
-  </StatePanel>
   <StatePanel v-else-if="result.status === 'error'" kind="error" title="无法加载帖子" :detail="result.error.message">
     <button class="primary" @click="run()">重试</button>
   </StatePanel>
