@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { Hash, Plus, Trash2, X } from '@lucide/vue'
 import BoardPicker from '../components/BoardPicker.vue'
@@ -13,6 +13,7 @@ import PostCard from '../components/PostCard.vue'
 import StatePanel from '../components/StatePanel.vue'
 import BoardDialog from '../components/BoardDialog.vue'
 import type { Board } from '../domain/forum'
+import Pager from '../components/Pager.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,8 +25,58 @@ const intro = ref(false)
 const configured = preview || apiConfigured
 const query = computed(() => typeof route.query.keyword === 'string' ? route.query.keyword.trim() : '')
 const selected = computed(() => Number(route.query.board_id) || 0)
+const page = computed(() => {
+  const value = Number(route.query.page)
+  return Number.isSafeInteger(value) && value > 0 ? value : 1
+})
+const streamEl = ref<HTMLElement>()
+function calcPageSize() {
+  const mobile = window.innerWidth <= 699
+  if (mobile) {
+    const count = Math.floor((window.innerHeight - 270) / 225)
+    return Math.max(1, Math.min(10, count))
+  }
+  const gap = 14
+  const cardSlot = 204 + gap
+  const pagerReserve = 52 + gap
+  let available: number
+  if (streamEl.value && streamEl.value.clientHeight > 0) {
+    let chrome = 0
+    for (const selector of ['.stream-head', '.preview-note', '.query', '.error']) {
+      const el = streamEl.value.querySelector<HTMLElement>(`:scope > ${selector}`)
+      if (el && el.offsetHeight > 0) chrome += el.offsetHeight + gap
+    }
+    available = streamEl.value.clientHeight - chrome - pagerReserve
+  } else {
+    const narrow = window.innerWidth <= 979
+    const reserved = 178 + (narrow ? 58 : 0) + (query.value ? 84 : 0) + (preview ? 30 : 0)
+    available = window.innerHeight - reserved
+  }
+  const count = Math.floor((available + gap) / cardSlot)
+  return Math.max(1, Math.min(10, count))
+}
+const pageSize = ref(calcPageSize())
+function syncPageSize() {
+  const next = calcPageSize()
+  if (next !== pageSize.value) pageSize.value = next
+}
+let resizeTimer: ReturnType<typeof setTimeout>
+function onResize() {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(syncPageSize, 120)
+}
+window.addEventListener('resize', onResize)
+let streamObserver: ResizeObserver | undefined
+onMounted(() => {
+  syncPageSize()
+  if (streamEl.value && window.ResizeObserver) {
+    streamObserver = new ResizeObserver(onResize)
+    streamObserver.observe(streamEl.value)
+  }
+})
+watch(query, () => { void nextTick(syncPageSize) })
 const current = computed(() => forum.boards.find(b => b.id === selected.value))
-const key = computed(() => JSON.stringify([session.version, selected.value, query.value]))
+const key = computed(() => JSON.stringify([session.version, selected.value, query.value, page.value, pageSize.value]))
 let position = history.state?.position
 function remember() {
   const top = document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0
@@ -38,35 +89,22 @@ function remember() {
 onBeforeRouteLeave(remember)
 onBeforeRouteUpdate(remember)
 const visible = computed(() => forum.pageKey === key.value ? forum.page : undefined)
+const totalPages = computed(() =>
+  visible.value ? Math.max(1, Math.ceil(visible.value.total / visible.value.page_size)) : 1,
+)
 const invalid = computed(() => forum.boardsReady && !forum.boardError && selected.value && !current.value)
-const target = (board: number) => ({
-  name: 'discover', query: { board_id: board || undefined, keyword: query.value || undefined },
+const target = (board: number,n = 1) => ({
+  name: 'discover', query: { board_id: board || undefined, keyword: query.value || undefined, page: n > 1 ? n : undefined},
 })
-const end = ref<HTMLElement>()
-const requested = ref(1)
 const { result, run } = useLatestRequest(async signal => {
-  const page = requested.value
-  const params: Record<string, string | number> = { page, page_size: preview ? 5 : 20 }
+  const currentPage = page.value
+  const params: Record<string, string | number> = { page: currentPage, page_size: pageSize.value }
   if (selected.value) params.board_id = selected.value
   if (query.value) params.keyword = query.value
   const data = await session.call(auth => listPosts(params, auth), signal)
-  if (data.page !== page || (data.has_more && !data.list.length)) throw new Error('Invalid feed page')
+  if (data.page !== currentPage || (data.has_more && !data.list.length)) throw new Error('Invalid feed page')
   return data
 }, key)
-
-function append() {
-  if (!visible.value?.has_more || result.value.status === 'loading') return
-  requested.value = visible.value.page + 1
-  void run()
-}
-watch(end, (element, _, cleanup) => {
-  if (!element || !window.IntersectionObserver) return
-  const observer = new IntersectionObserver(entries => {
-    if (element === end.value && entries.some(entry => entry.isIntersecting)) append()
-  }, { rootMargin: '0px 0px 360px' })
-  observer.observe(element)
-  cleanup(() => observer.disconnect())
-}, { flush: 'post' })
 
 function restore() {
   const entry = position
@@ -87,24 +125,17 @@ watch([key, () => session.returning], () => {
   position = history.state?.position
   intro.value = false
   if (!configured || session.returning || route.name !== 'discover' || session.guest && query.value) return
-  requested.value = 1
   if (visible.value && restore()) return
   void run()
 }, { immediate: true })
 watch(result, state => {
   if (state.status !== 'success' || route.name !== 'discover') return
   const data = state.data
-  if (data.page > 1) {
-    const previous = visible.value
-    if (!previous || previous.page + 1 !== data.page) return
-    const seen = new Set(previous.list.map(post => post.id))
-    const rows = data.list.filter(post => !seen.has(post.id) && seen.add(post.id))
-    previous.list.push(...rows)
-    previous.page = data.page
-    previous.total = data.total
-    previous.has_more = data.has_more && rows.length > 0
-    return
-  }
+  if (page.value > 1 && !data.list.length) {
+  const last = Math.max(1, Math.ceil(data.total / data.page_size))
+  void router.replace(target(selected.value, Math.min(page.value - 1, last)))
+  return
+}
   forum.pageKey = key.value
   forum.page = data
   restore()
@@ -114,8 +145,13 @@ watch(result, state => {
     intro.value = true
     timer = setTimeout(() => { intro.value = false }, 350)
   }
+  
 }, { flush: 'sync' })
-onScopeDispose(() => clearTimeout(timer))
+onScopeDispose(() => {clearTimeout(timer)
+  clearTimeout(resizeTimer)
+  window.removeEventListener('resize', onResize)
+  streamObserver?.disconnect()
+})
 
 function open(board?: Board) {
   if (session.guest) return session.askLogin()
@@ -126,14 +162,14 @@ function open(board?: Board) {
 function saved(board?: Board) {
   dialog.value = false
   const next = board?.id ?? (selected.value === removing.value?.id ? 0 : selected.value)
-  if (next === selected.value) { requested.value = 1; void run() }
+  if (next === selected.value) { void run() }
   else void router.push(target(next))
 }
 </script>
 
 <template>
   <div class="discover" :class="{ searching: query }">
-    <div class="stream" :class="{ intro }">
+    <div ref="streamEl" class="stream" :class="{ intro }">
       <div class="stream-head">
         <h1>{{ query ? '搜索' : '发现' }}</h1>
         <BoardPicker all :value="selected" @select="router.push(target($event))" />
@@ -156,7 +192,7 @@ function saved(board?: Board) {
       <StatePanel v-else-if="invalid" title="该板块不存在或已删除">
         <RouterLink class="text-link" :to="target(0)">查看全部板块</RouterLink>
       </StatePanel>
-      <StatePanel v-else-if="requested === 1 && result.status === 'error'" kind="error" title="帖子加载失败" :detail="result.error.message">
+      <StatePanel v-else-if=" result.status === 'error'" kind="error" title="帖子加载失败" :detail="result.error.message">
         <button class="primary" @click="run()">重试</button>
       </StatePanel>
       <StatePanel v-else-if="!visible" kind="loading" title="正在加载帖子…" />
@@ -168,12 +204,13 @@ function saved(board?: Board) {
       </StatePanel>
       <template v-else>
         <PostCard v-for="post in visible.list" :key="post.id" :post="post" />
-        <div class="feed-end" aria-live="polite">
-          <span v-if="!visible.has_more">已显示全部帖子</span>
-          <span v-else-if="result.status === 'loading'">正在加载更多帖子…</span>
-          <button v-else-if="result.status === 'error'" class="text-link" @click="append">加载失败，点击重试</button>
-          <button v-else ref="end" class="text-link" @click="append">加载更多</button>
-        </div>
+        <Pager
+            v-if="page > 1 || visible.has_more"
+            :page="page"
+            :more="visible.has_more"
+            :pages="totalPages"
+            @change="router.push(target(selected, $event))"
+        />
       </template>
     </div>
     <aside class="boards surface" aria-labelledby="board-title">

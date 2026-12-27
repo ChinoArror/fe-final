@@ -49,10 +49,120 @@ dialog { overflow-wrap: anywhere; }
   border-radius: 12px;
 }
 .create-board { margin: 12px 20px 0; color: var(--accent-text); font-weight: 600; }
-.pager { justify-content: center; gap: 20px; color: var(--secondary); }
-.pager button { width: 44px; height: 44px; border-radius: 50%; background: var(--selected); color: var(--accent-text); }
+.pager { justify-content: center; flex-wrap: wrap; gap: 8px; padding-block: 6px; color: var(--secondary); }
+.pager button {
+  min-width: 44px; height: 44px; padding-inline: 10px; border-radius: 999px;
+  background: var(--selected); color: var(--accent-text); font-weight: 600;
+}
+.pager button.page-number { background: white; border: 1px solid var(--line); color: var(--text); }
+.pager button.page-number:hover:not(.current) { background: var(--surface); border-color: var(--accent); color: var(--accent-text); }
+.pager button.page-number.current { background: var(--accent); border-color: var(--accent); color: white; cursor: default; }
 .pager button:disabled { background: var(--surface); color: var(--control); }
-.feed-end { text-align: center; color: var(--secondary); font-size: .875rem; padding: 12px 0; }
+.pager .page-ellipsis { min-width: 20px; text-align: center; color: var(--secondary); user-select: none; }
+@media (max-width: 699px) {
+  .pager { gap: 6px; }
+  .pager button { min-width: 40px; height: 40px; padding-inline: 8px; font-size: .875rem; }
+}
+@media (min-width: 700px) {
+  /* 1. 只在首页锁死整屏高度，去掉浏览器最右侧滚动条和预留空白 */
+  html:has(.browsing) {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+  }
+  .browsing #content {
+    height: calc(100dvh - var(--header) - 1px);
+    grid-template-rows: minmax(0, 1fr);
+    padding-block: 12px 10px;
+    overflow: hidden;
+  }
+  .browsing .discover {
+    height: 100%;
+    align-items: start;
+  }
+  .browsing .boards {
+    position: static;
+    max-height: 100%;
+  }
+  /* 2. 帖子列占满整屏高度，把翻页条固定压在最底端 */
+  .browsing .stream {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .browsing .stream .pager {
+    margin-top: auto;
+    padding-block: 2px;
+  }
+
+  /* 3. 每张卡片高度严格控制在 192~202px，确保动态分页绝不裁切翻页条 */
+  .discover .post-card {
+    flex: none;
+    min-height: 192px;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    align-items: start;
+    padding: 14px 22px 6px;
+  }
+  .discover .post-head {
+    margin-bottom: 8px;
+  }
+  .discover .post-head .more-post {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .discover .post-card h2 {
+    font-size: 1.25rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .discover .post-card .summary {
+    margin-top: 4px;
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+  .discover .post-card footer {
+    margin-top: 4px;
+    flex-wrap: nowrap;
+  }
+  .discover .post-card .board-tag,
+  .discover .post-card footer button {
+    min-height: 40px;
+  }
+
+  /* 4. 带图帖把预览图放大并排在右侧 */
+  .discover .post-card:has(.media) {
+    grid-template-columns: minmax(0, 1fr) 168px;
+    column-gap: 18px;
+  }
+  .discover .post-card:has(.media) > .post-head,
+  .discover .post-card:has(.media) > footer {
+    grid-column: 1 / -1;
+  }
+  .discover .post-card:has(.media) > h2 {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .discover .post-card:has(.media) > .summary {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .discover .post-card:has(.media) > .media {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    align-self: center;
+    margin-top: 0;
+    height: 92px;
+    aspect-ratio: auto;
+  }
+  .discover .extra {
+    font-size: 1rem;
+  }
+}
 .discover .query {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
   gap: 12px; padding: 16px 20px; border: 1px solid var(--line); background: white;

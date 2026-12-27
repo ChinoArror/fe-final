@@ -160,6 +160,7 @@ async function remove(params?: Reason) {
           </section>
         </template>
         <Pager v-if="page > 1 || records.data.has_more" :page="page" :more="records.data.has_more"
+          :pages="Math.max(1, Math.ceil(records.data.total / records.data.page_size))"
           @change="router.push(change(tab, $event))" />
       </template>
     </div>

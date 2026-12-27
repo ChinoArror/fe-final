@@ -1,10 +1,10 @@
-/* At 1440px the shared tracks are 310 / 50 / 610 / 38 / 380 / 52. */
+/* At 1440px the shared tracks are 250 / 36 / 766 / 32 / 320 / 36. */
 .frame {
-  --rail: clamp(200px, 23.913% - 34.35px, 310px);
-  --gutter: clamp(16px, 7.391% - 56.43px, 50px);
-  --gap: clamp(16px, 4.783% - 30.87px, 38px);
-  --boards: clamp(230px, 32.609% - 89.57px, 380px);
-  --end: clamp(18px, 7.391% - 54.43px, 52px);
+  --rail: clamp(190px, 19%, 250px);
+  --gutter: clamp(16px, 3.5vw, 36px);
+  --gap: clamp(16px, 3vw, 32px);
+  --boards: clamp(230px, 26%, 320px);
+  --end: clamp(18px, 3.5vw, 36px);
   width: min(100%, 1440px);
   margin-inline: auto;
   display: grid;
@@ -81,8 +81,8 @@
 .reading #content { grid-column: 1 / -1; width: min(960px, 100% - 32px); margin-inline: auto; }
 .discover {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--board-width, clamp(230px, 32.609vw - 89.57px, 380px));
-  column-gap: clamp(16px, 4.783vw - 30.87px, 38px);
+  grid-template-columns: minmax(0, 1fr) var(--board-width, clamp(230px, 26vw, 320px));
+  column-gap: clamp(16px, 3vw, 32px);
   align-items: start;
 }
 .stream { min-width: 0; display: grid; gap: 12px; }
